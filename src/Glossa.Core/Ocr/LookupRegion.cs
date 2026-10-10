@@ -29,7 +29,8 @@ public static class LookupRegion
     private const double NearColumns = 2;
 
     /// <summary>The window of a lookup at a point (screen pixels; the capture clamps it to the monitor).</summary>
-    public static PixelRect Around(double x, double y) => new(x - HalfWidth, y - Up, x + HalfWidth, y + Down);
+    /// <param name="halfWidth">Measuring only: another half width (a narrower window gives the detector a smaller picture).</param>
+    public static PixelRect Around(double x, double y, int halfWidth = HalfWidth) => new(x - halfWidth, y - Up, x + halfWidth, y + Down);
 
     /// <summary>
     /// Whether the page read in <paramref name="roi"/> has a column near x (<paramref name="x"/> is the cursor's) that the
@@ -76,7 +77,10 @@ public static class LookupRegion
         var others = taller.Lines.Where(l => !l.Vertical && !kept.Any(k => !k.Vertical && Overlap(k.Box, l.Box))).ToList();
         var allColumns = kept.Where(l => l.Vertical).Concat(columns).OrderByDescending(l => l.Box.Right).ToList();
         var region = first.Region.Union(taller.Region);
-        return new OcrPage([.. rows, .. others, .. allColumns], region, first.Elapsed + taller.Elapsed);
+        return new OcrPage([.. rows, .. others, .. allColumns], region, first.Elapsed + taller.Elapsed)
+        {
+            Timings = first.Timings is { } a && taller.Timings is { } b ? a + b : first.Timings ?? taller.Timings,
+        };
     }
 
     /// <summary>Whether two boxes lie over each other by more than half of the smaller one.</summary>

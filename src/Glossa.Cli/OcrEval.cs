@@ -93,14 +93,21 @@ public static class OcrEval
 
     /// <summary>
     /// The recognizer; for a measurement GLOSSA_OCR_UNCLIP widens its line boxes, GLOSSA_OCR_BOX, GLOSSA_OCR_BOXSCORE and
-    /// GLOSSA_OCR_TEXTSCORE lower (or raise) the detector's and recognizer's thresholds.
+    /// GLOSSA_OCR_TEXTSCORE lower (or raise) the detector's and recognizer's thresholds. The speed knobs (GLOSSA_OCR_GRAPH,
+    /// _SPIN, _THREADS, _LIMIT, _RECPAR, _REC; see <see cref="OcrKnobs"/>) change how it runs, not what it reads; unset, the
+    /// engine is the app's own.
     /// </summary>
-    internal static OcrEngine Engine() => new(DataPaths.OcrModels)
+    internal static OcrEngine Engine() => new(DataPaths.OcrModels, Knobs.Current.Threads ?? OcrEngine.DefaultThreads)
     {
         UnClipRatio = Knob("GLOSSA_OCR_UNCLIP"),
         BoxThresh = Knob("GLOSSA_OCR_BOX"),
         BoxScoreThresh = Knob("GLOSSA_OCR_BOXSCORE"),
         TextScore = Knob("GLOSSA_OCR_TEXTSCORE"),
+        GraphLevel = Knobs.Current.Graph ?? OcrEngine.DefaultGraphLevel,
+        Spinning = Knobs.Current.Spinning ?? false,
+        LimitSideLen = Knobs.Current.LimitSideLen ?? OcrEngine.DefaultLimitSideLen,
+        RecParallelism = Knobs.Current.RecParallelism ?? 1,
+        RecModel = Knobs.Current.Rec ?? OcrRecModel.Auto,
     };
 
     private static float? Knob(string name) =>
@@ -197,14 +204,15 @@ public static class OcrEval
     /// tall window when a column of vertical text reaches its top or bottom (<see cref="LookupRegion"/>). With
     /// GLOSSA_NO_TALLER=1 the window grows never (to show what growth adds).
     /// </summary>
-    internal static async Task<OcrPage> RecognizeAround(OcrEngine ocr, SKBitmap frame, double x, double y, OcrModelFamily family, string? language = null)
+    internal static async Task<OcrPage> RecognizeAround(OcrEngine ocr, SKBitmap frame, double x, double y, OcrModelFamily family, string? language = null, bool quiet = false)
     {
         var bounds = new PixelRect(0, 0, frame.Width, frame.Height);
-        var (page, region) = await ReadRegion(ocr, frame, LookupRegion.Around(x, y), family, language);
+        // GLOSSA_OCR_REGION: another width of the window (1800 by default).
+        var (page, region) = await ReadRegion(ocr, frame, LookupRegion.Around(x, y, Knobs.Current.RegionWidth / 2 ?? LookupRegion.HalfWidth), family, language);
         if (family != OcrModelFamily.CjkLatin || Environment.GetEnvironmentVariable("GLOSSA_NO_TALLER") == "1"
             || !LookupRegion.NeedsTaller(page, region, bounds, x)) return page;
         var (again, _) = await ReadRegion(ocr, frame, LookupRegion.Taller(x, y, bounds), family, language);
-        Console.WriteLine($"-- a column reaches the edge of the region: read again, {page.Elapsed.TotalMilliseconds:F0} + {again.Elapsed.TotalMilliseconds:F0} ms");
+        if (!quiet) Console.WriteLine($"-- a column reaches the edge of the region: read again, {page.Elapsed.TotalMilliseconds:F0} + {again.Elapsed.TotalMilliseconds:F0} ms");
         return LookupRegion.Merge(page, again);
     }
 
@@ -345,22 +353,9 @@ public static class OcrEval
         Console.WriteLine($"-- doubtful (would be read again): {doubtful} of {units} words");
     }
 
-    /// <summary>Edits from <paramref name="want"/> to the closest stretch of <paramref name="text"/> (free start and end).</summary>
-    private static int SubstringDistance(string want, string text)
-    {
-        var prev = new int[text.Length + 1];
-        var cur = new int[text.Length + 1];
-        for (var i = 1; i <= want.Length; i++)
-        {
-            cur[0] = i;
-            for (var j = 1; j <= text.Length; j++)
-                cur[j] = Math.Min(Math.Min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (want[i - 1] == text[j - 1] ? 0 : 1));
-            (prev, cur) = (cur, prev);
-        }
-        return prev.Min();
-    }
+    private static int SubstringDistance(string want, string text) => OcrScoring.SubstringDistance(want, text);
 
-    private static OcrModelFamily Family(string model) => model switch
+    internal static OcrModelFamily Family(string model) => model switch
     {
         "v5" => OcrModelFamily.V5Mobile,
         "v6" => OcrModelFamily.V6Multi,
@@ -369,19 +364,8 @@ public static class OcrEval
         _ => OcrModelFamily.CjkLatin, // base: the lookup's own, v5 detector and v6 medium reader
     };
 
-    private static string Letters(string s) => new(s.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+    private static string Letters(string s) => OcrScoring.Letters(s);
 
     /// <summary>Character error rate over letters and digits: spacing and punctuation mistakes do not count.</summary>
-    private static double Cer(string got, string want)
-    {
-        var a = Letters(got);
-        var b = Letters(want);
-        var d = new int[a.Length + 1, b.Length + 1];
-        for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
-        for (var j = 0; j <= b.Length; j++) d[0, j] = j;
-        for (var i = 1; i <= a.Length; i++)
-            for (var j = 1; j <= b.Length; j++)
-                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-        return d[a.Length, b.Length] / (double)Math.Max(b.Length, 1);
-    }
+    private static double Cer(string got, string want) => OcrScoring.Cer(got, want);
 }

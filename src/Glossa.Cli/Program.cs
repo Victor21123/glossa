@@ -200,6 +200,22 @@ switch (args[0])
         await OcrEval.LinesAsync(args[1], OcrEval.Options.Parse(args, 2), bench.Words);
         break;
     }
+    case "ocr-bench":
+    {
+        if (args.Length < 3) { Console.WriteLine("usage: ocr-bench <cases.json> <results.jsonl> [--label text] [--dump file] [base|v5|v6|v6m]"); return 1; }
+        // ocr-bench <cases.json> <results.jsonl> [--label text] [--dump file] [base|v5|v6|v6m]: one warm-up pass and GLOSSA_OCR_RUNS timed ones, one JSON line appended
+        using var bench = new Bench();
+        await OcrBench.RunAsync(args, bench.Words);
+        break;
+    }
+    case "ocr-points":
+    {
+        if (args.Length < 3) { Console.WriteLine("usage: ocr-points <eval_cases.json> <out.json>"); return 1; }
+        // ocr-points <eval_cases.json> <out.json>: the S1 points, found once on the whole frames (never overwrites)
+        using var bench = new Bench();
+        await OcrBench.PointsAsync(args[1], args[2], bench.Words);
+        break;
+    }
     case "ocr-found":
     {
         // ocr-found <eval_cases.json> [base|v5|v6]: whether each word is read anywhere on its frame, and how many would be read again

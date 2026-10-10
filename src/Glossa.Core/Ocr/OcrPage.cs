@@ -92,6 +92,9 @@ public sealed record OcrPage(IReadOnlyList<OcrLine> Lines, PixelRect Region, Tim
 {
     public static OcrPage Empty(PixelRect region) => new([], region, TimeSpan.Zero);
 
+    /// <summary>For measuring: where the time went (null for a page that was not recognized by <see cref="OcrEngine"/>). The app does not read it.</summary>
+    public OcrTimings? Timings { get; init; }
+
     /// <summary>
     /// What lies inside <paramref name="zone"/>: the lines whose middle height is in it, each with only the words whose
     /// middle is in it (a line the zone cuts keeps its words inside, joined as the recognizer joins them).

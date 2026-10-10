@@ -37,13 +37,17 @@ public sealed class VerticalReader : IDisposable
 
     /// <param name="modelPath">The recognizer the lookup reads with.</param>
     /// <param name="dictPath">Its character list, one per line (CRLF or LF); the blank and the space are not in it.</param>
-    public VerticalReader(string modelPath, string dictPath, int threads, OcrMemory memory)
+    /// <param name="graph">ONNX Runtime's graph optimization level (Glossa's: all; the library's own: extended).</param>
+    /// <param name="spinning">Whether ORT workers spin after a run (off: they would burn cores a running game needs).</param>
+    public VerticalReader(string modelPath, string dictPath, int threads, OcrMemory memory,
+        GraphOptimizationLevel graph = OcrEngine.DefaultGraphLevel, bool spinning = false)
     {
         _chars = ReadDictionary(dictPath); // first: a missing list must not leave a session behind
         using var so = RapidOcr.GetDefaultSessionOptions(threads);
+        OcrEngine.ApplyGraphLevel(so, graph);
         // Same options as the library's sessions: no spinning workers burning cores a running game needs.
-        so.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
-        so.AddSessionConfigEntry("session.inter_op.allow_spinning", "0");
+        so.AddSessionConfigEntry("session.intra_op.allow_spinning", spinning ? "1" : "0");
+        so.AddSessionConfigEntry("session.inter_op.allow_spinning", spinning ? "1" : "0");
         // The input width differs per column: a memory plan per width would only pile up.
         so.EnableMemoryPattern = false;
         if (memory == OcrMemory.None) so.EnableCpuMemArena = false;

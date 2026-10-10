@@ -57,9 +57,30 @@ public sealed class OcrEngine : IDisposable
     private DateTime _lastUse = DateTime.UtcNow;
     private bool _used;
 
+    /// <summary>Processor threads per recognition when the caller does not say (the app passes its setting).</summary>
+    public const int DefaultThreads = 4;
+
+    /// <summary>ONNX Runtime's graph optimization level the library itself sets on its sessions (extended).</summary>
+    public const GraphOptimizationLevel LibraryGraphLevel = GraphOptimizationLevel.ORT_ENABLE_EXTENDED;
+
+    /// <summary>
+    /// Glossa's own graph optimization level (all): same text as extended on every measured set, about 5% faster at the median
+    /// and 10% less processor time (docs/research/ocr-speed.md, section 5). GLOSSA_OCR_GRAPH=extended gives the library's back.
+    /// </summary>
+    public const GraphOptimizationLevel DefaultGraphLevel = GraphOptimizationLevel.ORT_ENABLE_ALL;
+
+    /// <summary>Sets <paramref name="level"/> on options that carry the library's level, only when it differs from it.</summary>
+    internal static void ApplyGraphLevel(SessionOptions so, GraphOptimizationLevel level)
+    {
+        if (level != LibraryGraphLevel) so.GraphOptimizationLevel = level;
+    }
+
+    /// <summary>The detector's short-side target of the library's presets (<c>RapidOcrOptions.LimitSideLen</c>).</summary>
+    public const int DefaultLimitSideLen = 736;
+
     /// <param name="memory">How ONNX Runtime keeps buffers between recognitions (see <see cref="OcrMemory"/>).</param>
     /// <param name="trimAfter">Idle time after which the sessions are rebuilt to give back their buffers; null — never.</param>
-    public OcrEngine(string modelsDir, int threads = 4, OcrMemory memory = OcrMemory.Arena, TimeSpan? trimAfter = null)
+    public OcrEngine(string modelsDir, int threads = DefaultThreads, OcrMemory memory = OcrMemory.Arena, TimeSpan? trimAfter = null)
     {
         _modelsDir = modelsDir;
         _threads = threads;
@@ -91,6 +112,24 @@ public sealed class OcrEngine : IDisposable
     /// gives the library's lines alone.
     /// </summary>
     public bool VerticalReading { get; init; } = true;
+
+    /// <summary>For measuring: ONNX Runtime's graph optimization level of every session (Glossa's: all; the library's own: extended).</summary>
+    public GraphOptimizationLevel GraphLevel { get; init; } = DefaultGraphLevel;
+
+    /// <summary>For measuring: whether ORT workers spin after a run. Off: spinning workers burn cores a running game needs.</summary>
+    public bool Spinning { get; init; }
+
+    /// <summary>For measuring: the detector's short-side target in pixels (<see cref="DefaultLimitSideLen"/>, the presets' own).</summary>
+    public int LimitSideLen { get; init; } = DefaultLimitSideLen;
+
+    /// <summary>For measuring: how many lines the library's recognizer reads at once (1: one after another, as now).</summary>
+    public int RecParallelism { get; init; } = 1;
+
+    /// <summary>For measuring: the recognizer of <see cref="OcrModelFamily.CjkLatin"/> (<see cref="OcrRecModel.Auto"/>: today's). A file that is not there throws.</summary>
+    public OcrRecModel RecModel { get; init; } = OcrRecModel.Auto;
+
+    /// <summary>For measuring: milliseconds the vertical reader's session took to create (the last time; 0 before the first).</summary>
+    public double VerticalSessionMs { get; private set; }
 
     /// <summary>How many times the vertical reader's session was created (for measuring and tests: pages without columns create none).</summary>
     public int VerticalSessionsCreated { get; private set; }
@@ -200,6 +239,7 @@ public sealed class OcrEngine : IDisposable
     {
         var sw = Stopwatch.StartNew();
         var engine = Get(family);
+        var prepFrom = sw.Elapsed;
 
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
         var handle = GCHandle.Alloc(bgra, GCHandleType.Pinned);
@@ -228,6 +268,8 @@ public sealed class OcrEngine : IDisposable
         if (BoxThresh is { } box) options = options with { BoxThresh = box };
         if (BoxScoreThresh is { } boxScore) options = options with { BoxScoreThresh = boxScore };
         if (TextScore is { } textScore) options = options with { TextScore = textScore };
+        if (LimitSideLen != DefaultLimitSideLen) options = options with { LimitSideLen = LimitSideLen };
+        if (RecParallelism != 1) options = options with { RecMaxDegreeOfParallelism = RecParallelism };
 
         // The library drops every block whose read scores under TextScore, and a clockwise-read column always does: its
         // box would never reach the vertical pass. So it keeps them all here and the same filter runs below.
@@ -235,7 +277,9 @@ public sealed class OcrEngine : IDisposable
         var minScore = options.TextScore;
         if (vertical) options = options with { TextScore = 0f };
 
+        var detectFrom = sw.Elapsed;
         var result = engine.Detect(bitmap, options, ct);
+        var detectTo = sw.Elapsed;
         var lines = new List<OcrLine>(result.TextBlocks.Length);
         var quads = new Dictionary<PixelRect, SKPointI[]>(); // the detector's quadrilateral of each box (bitmap pixels)
         foreach (var block in result.TextBlocks)
@@ -255,6 +299,7 @@ public sealed class OcrEngine : IDisposable
                 : [new OcrWord(block.Text, lineBox, Average(block.CharScores))];
             lines.Add(new OcrLine(block.Text, lineBox, words, Average(block.CharScores)));
         }
+        var verticalFrom = sw.Elapsed;
         if (vertical)
         {
             Func<PixelRect, IReadOnlyList<PixelRect>, VerticalRead?> read = (box, pieces) => ReadColumn(bitmap, region, box, pieces, quads, family, ct);
@@ -268,8 +313,34 @@ public sealed class OcrEngine : IDisposable
             // The library's own filter, which TextScore = 0 switched off for this call: the lines it would have dropped.
             lines.RemoveAll(l => !l.Vertical && (string.IsNullOrWhiteSpace(l.Text) || l.Score < minScore));
         }
-        return new OcrPage(MergeFragments(lines), region, sw.Elapsed);
+        var verticalTo = sw.Elapsed;
+        var merged = MergeFragments(lines);
+        return new OcrPage(merged, region, sw.Elapsed)
+        {
+            Timings = Timings(result, width, height, options.LimitSideLen, prepFrom, detectFrom, detectTo, verticalFrom, verticalTo, sw.Elapsed),
+        };
     }
+
+    /// <summary>The library's own times of a recognition and the stages around them (see <see cref="OcrTimings"/>).</summary>
+    private static OcrTimings Timings(OcrResult result, int width, int height, int limitSideLen, TimeSpan prepFrom, TimeSpan detectFrom,
+        TimeSpan detectTo, TimeSpan verticalFrom, TimeSpan verticalTo, TimeSpan end)
+    {
+        var (dw, dh) = OcrTimings.DetectorInput(width, height, limitSideLen);
+        double reader = 0;
+        var inputWidth = 0;
+        foreach (var block in result.TextBlocks)
+        {
+            reader += block.CrnnTime;
+            var p = block.BoxPoints;
+            if (p is { Length: 4 })
+                inputWidth += OcrTimings.ReaderInput(Math.Max(Dist(p[0], p[1]), Dist(p[3], p[2])), Math.Max(Dist(p[0], p[3]), Dist(p[1], p[2])));
+        }
+        return new OcrTimings(dw, dh, result.DbNetTime, reader, result.TextBlocks.Length, inputWidth,
+            (detectFrom - prepFrom).TotalMilliseconds, (detectTo - detectFrom).TotalMilliseconds,
+            (end - detectTo).TotalMilliseconds, (verticalTo - verticalFrom).TotalMilliseconds);
+    }
+
+    private static double Dist(SKPointI a, SKPointI b) => Math.Sqrt((double)(a.X - b.X) * (a.X - b.X) + (double)(a.Y - b.Y) * (a.Y - b.Y));
 
 
     /// <summary>
@@ -325,7 +396,9 @@ public sealed class OcrEngine : IDisposable
             if (_vertical is null)
             {
                 var (_, rec, keys) = ModelPaths(family);
-                _vertical = new VerticalReader(rec, keys, _threads, _memory);
+                var created = Stopwatch.StartNew();
+                _vertical = new VerticalReader(rec, keys, _threads, _memory, GraphLevel, Spinning);
+                VerticalSessionMs = created.Elapsed.TotalMilliseconds;
                 VerticalSessionsCreated++;
             }
             var corners = pieces
@@ -430,6 +503,18 @@ public sealed class OcrEngine : IDisposable
         var v6Keys = Path.Combine(v6, "ppocrv6_small_dict.txt");
         var v6MediumRec = Path.Combine(v6, "PP-OCRv6_rec_medium.onnx");
         var v5Det = Path.Combine(v5, "ch_PP-OCRv5_mobile_det.onnx");
+        if (family == OcrModelFamily.CjkLatin && RecModel != OcrRecModel.Auto)
+        {
+            var chosen = RecModel switch
+            {
+                OcrRecModel.V6Small => (v5Det, Path.Combine(v6, "PP-OCRv6_rec_small.onnx"), v6Keys),
+                OcrRecModel.V5Mobile => (v5Det, Path.Combine(v5, "ch_PP-OCRv5_rec_mobile.onnx"), Path.Combine(v5, "ppocrv5_ch_dict.txt")),
+                _ => (v5Det, v6MediumRec, v6Keys),
+            };
+            foreach (var file in new[] { chosen.Item1, chosen.Item2, chosen.Item3 })
+                if (!File.Exists(file)) throw new FileNotFoundException("The recognizer asked for is not on disk", file);
+            return chosen;
+        }
         return family switch
         {
             OcrModelFamily.CjkLatin when File.Exists(v6MediumRec) && File.Exists(v6Keys) => (v5Det, v6MediumRec, v6Keys),
@@ -451,9 +536,10 @@ public sealed class OcrEngine : IDisposable
         var (det, rec, keys) = ModelPaths(family);
         var cls = Path.Combine(_modelsDir, "v5", "ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx");
         var so = RapidOcr.GetDefaultSessionOptions(_threads);
+        ApplyGraphLevel(so, GraphLevel);
         // ORT worker threads spin after each run by default and burn cores a running game needs.
-        so.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
-        so.AddSessionConfigEntry("session.inter_op.allow_spinning", "0");
+        so.AddSessionConfigEntry("session.intra_op.allow_spinning", Spinning ? "1" : "0");
+        so.AddSessionConfigEntry("session.inter_op.allow_spinning", Spinning ? "1" : "0");
         if (_memory != OcrMemory.Arena) so.EnableMemoryPattern = false;
         if (_memory == OcrMemory.None) so.EnableCpuMemArena = false;
 
