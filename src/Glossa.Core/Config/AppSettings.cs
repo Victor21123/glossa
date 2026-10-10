@@ -8,6 +8,13 @@ namespace Glossa.Core.Config;
 
 public sealed class AppSettings
 {
+    /// <summary>
+    /// The first-run wizard is behind (P5, 2026-10-04). True by default, so a settings file from before the wizard - which
+    /// has no such key - is a user already set up; only a fresh install (no file at all, <see cref="SettingsStore.Load"/>)
+    /// starts with false.
+    /// </summary>
+    public bool SetupDone { get; set; } = true;
+
     /// <summary>Hotkey for a lookup, e.g. "Alt+Q".</summary>
     public string Hotkey { get; set; } = "Alt+Q";
 
@@ -600,10 +607,12 @@ public sealed class SettingsStore(string path)
         }
         catch (JsonException)
         {
-            // A broken file must not stop the app; keep a copy for the user and start from defaults.
+            // A broken file must not stop the app; keep a copy for the user and start from defaults (set up: the user was here).
             File.Copy(Path, Path + ".broken", overwrite: true);
+            return new AppSettings();
         }
-        return new AppSettings();
+        // No file yet: a fresh install, the first-run wizard comes.
+        return new AppSettings { SetupDone = File.Exists(Path) };
     }
 
     public void Save(AppSettings settings)

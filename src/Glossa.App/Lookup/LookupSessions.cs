@@ -278,7 +278,7 @@ public sealed class LookupSessions
             ? (game.Monitor, other)
             : null;
         var cjk = choices.Language is "ja" or "zh" ? choices.Language : s.PreferredCjk;
-        return (game, new LookupContext(trigger, game.Title, game.ExeName, choices), cjk);
+        return (game, new LookupContext(trigger, game.Title, game.ExeName, choices) { Trial = _controller.Trial }, cjk);
     }
 
     private Session OpenFrame(GameWindow game, LookupContext context, string cjk, CapturedFrame still, bool pad, bool paused,
@@ -443,7 +443,7 @@ public sealed class LookupSessions
                     context.Choices?.Ai, show, session.Stop.Token);
                 show(text);
                 _controller.KeepQuote(still, block.Box, block.Text, text, lang, context, QuoteSource.Screen);
-                _controller.CountActivity(DayAction.Screen);
+                _controller.CountActivity(DayAction.Screen, context);
                 done++;
             }
             _frame.SetHint($"Переведено: {done}, щелчок по переводу - оригинал, Esc - вернуться в игру");

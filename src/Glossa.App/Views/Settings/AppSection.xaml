@@ -32,6 +32,11 @@
                         <CheckBox Content="Запускать вместе с Windows - сразу в трей" IsChecked="{Binding StartWithWindows}" />
                     </HeaderedContentControl>
 
+                    <!-- The first-run wizard again (P5): for one who skipped it, or to see it on a set-up PC. -->
+                    <HeaderedContentControl Header="Первая настройка" Tag="языки, модель, клавиша и проба" Style="{StaticResource SettingRow}">
+                        <Button Content="Пройти заново" HorizontalAlignment="Left" Click="OnOpenSetup" />
+                    </HeaderedContentControl>
+
                     <HeaderedContentControl Header='Кнопка "Закрыть"' Style="{StaticResource SettingRow}">
                         <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding CloseToTray}">
                             <ListBoxItem Content="Сворачивает в трей">

@@ -107,6 +107,14 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        var renderWizard = Array.IndexOf(e.Args, "--render-wizard");
+        if (renderWizard >= 0 && renderWizard + 1 < e.Args.Length)
+        {
+            _theme.Install(this, "dark");
+            CardSnapshots.RenderWizard(e.Args[renderWizard + 1], _theme);
+            Shutdown();
+            return;
+        }
         var renderCompanions = Array.IndexOf(e.Args, "--render-companions");
         if (renderCompanions >= 0 && renderCompanions + 1 < e.Args.Length)
         {
@@ -262,6 +270,10 @@ public partial class App : Application
         _services.HotkeyActive = () => !_lookupOn || _hotkeys?.IsRegistered(HotkeyLookup) == true;
         _services.SampleLoad = () => Diagnostics.LoadMeter.Sample(_llama);
 
+        // P5: a fresh install starts with the first-run wizard instead of the main window (and without the tray hint).
+        var firstRun = selftest is null && FirstRun.IsNeeded(_settings, _library.Count() > 0,
+            Directory.Exists(DataPaths.Packs) ? Directory.EnumerateFiles(DataPaths.Packs, "*" + DictionaryPack.Extension).Count() : 0);
+
         if (selftest is { } st)
         {
             _popup.Offscreen = true;
@@ -298,7 +310,7 @@ public partial class App : Application
         StartUpdateCheck(log);
         if (!_hotkeys.Register(HotkeyLookup, _settings.Hotkey))
             ShowBalloon(NoticeKind.Nothing, null, 5000, "Glossa", $"Не удалось занять {_settings.Hotkey} - клавиша занята другой программой. Смените её в настройках.", WinForms.ToolTipIcon.Warning);
-        else
+        else if (!firstRun) // the wizard says it itself, with a trial
             ShowBalloon(NoticeKind.Nothing, null, 3000, "Glossa", $"Наведите курсор на слово и нажмите {_settings.Hotkey}.", WinForms.ToolTipIcon.Info);
         if (_settings.WindowHotkey.Length > 0 && !_hotkeys.Register(HotkeyWindow, _settings.WindowHotkey))
             log.Warn($"window hotkey {_settings.WindowHotkey} is taken by another program");
@@ -318,6 +330,7 @@ public partial class App : Application
             return true;
         };
         _services.WindowHotkeyActive = () => _settings.WindowHotkey.Length == 0 || _hotkeys.IsRegistered(HotkeyWindow);
+        _services.OpenSetup = ShowWizard;
         // While a key is being recorded RegisterHotKey would swallow the current combination before the recorder sees it.
         _services.SuspendHotkeys = suspend =>
         {
@@ -343,8 +356,59 @@ public partial class App : Application
 
         _ = Task.Run(() => Warm(log));
 
-        // Started by hand: show the window. Autostart passes --tray and stays quiet.
-        if (!e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) ShowMain();
+        // Started by hand: show the window (the wizard on a fresh install). Autostart passes --tray and stays quiet.
+        if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) return;
+        if (firstRun) ShowWizard();
+        else ShowMain();
+    }
+
+    /// <summary>The first-run wizard on screen; while it is, every way to the main window brings it up instead.</summary>
+    private Setup.SetupWizard? _wizard;
+
+    /// <summary>Glossa is going (the tray's «Выход», tools\publish.ps1, the end of the Windows session).</summary>
+    private bool _quitting;
+
+    /// <summary>The one way out of Glossa (the main window's close button too, when it does not hide to the tray).</summary>
+    internal void Quit()
+    {
+        _quitting = true;
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (!e.Cancel) _quitting = true;
+    }
+
+    /// <summary>
+    /// The first-run wizard (P5). Its trial step turns the lookups into a trial (nothing saved, no day counted). Closed by
+    /// the user at any step it is done for good and the main window opens; closed by Glossa going, it comes again next
+    /// time unless something got installed meanwhile.
+    /// </summary>
+    private void ShowWizard()
+    {
+        if (_wizard is { } open)
+        {
+            open.Activate();
+            return;
+        }
+        var wizard = _wizard = new Setup.SetupWizard(_services!);
+        wizard.TrialChanged += on => _controller!.Trial = on;
+        wizard.Closed += (_, _) =>
+        {
+            _wizard = null;
+            _controller!.Trial = false;
+            if (_quitting) return;
+            _settings.SetupDone = true;
+            _store!.Save(_settings);
+            _log?.Info("first-run wizard done");
+            if (_main is { IsVisible: true } main) main.Activate(); // opened again from the settings: back where it was
+            else ShowMain();
+        };
+        _log?.Info("first-run wizard shown");
+        wizard.Show();
+        wizard.Activate();
     }
 
     /// <summary>
@@ -369,7 +433,7 @@ public partial class App : Application
             while (true)
             {
                 var which = WaitHandle.WaitAny(signals);
-                try { Dispatcher.Invoke(() => { if (which == 0) ShowMain(); else Shutdown(); }); }
+                try { Dispatcher.Invoke(() => { if (which == 0) ShowMain(); else Quit(); }); }
                 catch (TaskCanceledException) { return; }
                 if (which == 1) return;
             }
@@ -571,6 +635,12 @@ public partial class App : Application
     /// <summary>Opens (or brings back) the main window on the given page, «Главная» unless another is asked for.</summary>
     private void ShowMain(MainTab tab = MainTab.Home)
     {
+        if (_wizard is { } wizard)
+        {
+            if (wizard.WindowState == WindowState.Minimized) wizard.WindowState = WindowState.Normal;
+            wizard.Activate();
+            return;
+        }
         if (_main is null)
         {
             _main = new MainWindow(_services!);
@@ -641,7 +711,7 @@ public partial class App : Application
             menu.StudyRequested += () => ShowMain(MainTab.Study);
             menu.SettingsRequested += () => ShowMain(MainTab.Settings);
             menu.UpdateRequested += () => _services!.OpenReleasePage(_updates?.Pending?.Url);
-            menu.ExitRequested += Shutdown;
+            menu.ExitRequested += Quit;
             menu.LookupToggled += SetLookup;
             menu.AiToggled += ToggleModel;
             menu.ModeChanged += mode =>
@@ -664,7 +734,7 @@ public partial class App : Application
             : s.LocalAi.Mode == "off" ? "ИИ выключен, только справочники"
             : loaded ? $"ИИ готова, {Views.Settings.ProfileTile.Title(s.LocalAi.Profile)}"
             : !s.LocalAi.HasModel(s.LocalAi.Profile)
-                ? $"ИИ {Views.Settings.ProfileTile.Absent(s.LocalAi.Profile)}, {Views.Settings.ProfileTile.Title(s.LocalAi.Profile)}"
+                ? $"ИИ {Setup.DownloadStatus.Of(_services!, s.LocalAi.Profile) ?? Views.Settings.ProfileTile.Absent(s.LocalAi.Profile)}, {Views.Settings.ProfileTile.Title(s.LocalAi.Profile)}"
             : !s.LocalAi.HasRuntime() ? "ИИ: движок llama.cpp не скачан"
             : "ИИ выгружена, загрузится при поиске";
         var mode = s.LocalAi.Mode;
@@ -734,6 +804,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _log?.Info("Glossa exiting");
+        _services?.StopDownloads(); // a dictionary being built stops before what it writes to is disposed
         _updates?.Stop();
         _updatesStop?.Cancel();
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }

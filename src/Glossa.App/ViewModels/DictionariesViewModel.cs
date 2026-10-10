@@ -285,6 +285,12 @@ public sealed class DictionariesViewModel : ObservableObject
     public async Task InstallAsync(CatalogEntry entry)
     {
         if (Busy) return;
+        // The first-run wizard's queue is installing: one install at a time, or the two would rebuild the same files.
+        if (_services.DictionaryDownloads.Current is { } running)
+        {
+            Status = $"Сейчас ставится \"{running.Title}\" (из первого запуска) - подожди, пока закончится.";
+            return;
+        }
         Busy = entry.Busy = true;
         var cts = _cts = new CancellationTokenSource();
         entry.Status = "Подготовка...";

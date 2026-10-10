@@ -58,6 +58,9 @@ public sealed class AppServices(
     /// </summary>
     public Func<string, bool>? ChangeHotkey { get; set; }
 
+    /// <summary>Настройки → Приложение → «Пройти заново»: the first-run wizard again (null in snapshots and the selftest).</summary>
+    public Action? OpenSetup { get; set; }
+
     /// <summary>What Glossa and its llama-server cost the PC right now (Настройки → Нагрузка на ПК).</summary>
     public Func<Diagnostics.LoadSample>? SampleLoad { get; set; }
 
@@ -264,6 +267,14 @@ public sealed class AppServices(
 
     /// <summary>Reopens dictionary packs and level lists after an install, import, removal or reorder.</summary>
     public void ReloadDictionaries() => reloadDictionaries();
+
+    /// <summary>The dictionaries the first-run wizard queued, installing in the background (one queue for the app).</summary>
+    public Setup.DictionaryDownloads DictionaryDownloads => _dictionaryDownloads ??= new Setup.DictionaryDownloads(this);
+
+    private Setup.DictionaryDownloads? _dictionaryDownloads;
+
+    /// <summary>Glossa is closing: the dictionary queue stops (one half-built is made again from scratch next time).</summary>
+    public void StopDownloads() => _dictionaryDownloads?.CancelAll();
 
     /// <summary>Raised after settings are saved so the app can re-register hotkeys and reset AI.</summary>
     public event Action? SettingsChanged;

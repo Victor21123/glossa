@@ -85,6 +85,11 @@
                             <TextBlock x:Name="AiState" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
                         </StackPanel>
                         <ContentControl x:Name="AiMissing" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,8,0,0" Visibility="Collapsed" />
+                        <!-- What the first-run wizard (or «Скачать» in the settings) left downloading in the background. -->
+                        <StackPanel x:Name="AiDownloads" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock Text="СКАЧИВАЕТСЯ" Style="{StaticResource Caption}" Margin="0,0,0,4" />
+                            <TextBlock x:Name="AiDownloadLines" FontSize="13" LineHeight="19" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" />
+                        </StackPanel>
                         <!-- "Загрузить в фон" / "Выгрузить" (2026-10-03): the model ready before Alt+Q; loaded by hand it stays through idle. -->
                         <Button x:Name="AiLoad" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnAiLoad" Visibility="Collapsed" />
                         <Grid Margin="0,16,0,-8">

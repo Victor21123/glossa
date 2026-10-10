@@ -139,6 +139,8 @@ public partial class AppSection : UserControl
 
     private void OnOpenData(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", DataPaths.Root);
 
+    private void OnOpenSetup(object sender, RoutedEventArgs e) => _services.OpenSetup?.Invoke();
+
     private void OnOpenLog(object sender, RoutedEventArgs e)
     {
         var latest = Directory.Exists(DataPaths.Logs)

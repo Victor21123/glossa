@@ -516,45 +516,16 @@ internal static class CardSnapshots
     }
 
     /// <summary>
-    /// A game-like scene (a field at dusk and a dialogue box with two sample lines) drawn in WPF and saved as the sample
-    /// shot. Returns its path in the data folder and where "reconsider" and "shit-stained" stand on it, measured from the
-    /// same text layout that drew them.
+    /// The sample scene (<see cref="SampleScene"/>) with two lines, saved as the sample shot. Returns its path in the data
+    /// folder and where "reconsider" and "shit-stained" stand on it, measured from the same layout that drew them.
     /// </summary>
     private static (string Shot, PixelRect Reconsider, PixelRect Stained) DrawScene(string data)
     {
-        const int w = 1920, h = 1080;
-        const double size = 40, left = 250, top = 850, step = 62;
         string[] lines = ["I'd reconsider the offer if I were you.", "He looks at his shit-stained coat with a grim expression."];
-        var face = new Typeface(new FontFamily("Georgia"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var ink = new SolidColorBrush(Color.FromRgb(0xf3, 0xec, 0xdc));
-        FormattedText Text(string s, double em, Brush brush) =>
-            new(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, em, brush, 1.0);
-        Brush Fill(byte a, byte r, byte g, byte b) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
-
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
-        {
-            var sky = new LinearGradientBrush(new GradientStopCollection
-            {
-                new(Color.FromRgb(0x1b, 0x24, 0x3f), 0), new(Color.FromRgb(0x5a, 0x3f, 0x6b), 0.42),
-                new(Color.FromRgb(0xdc, 0x86, 0x5c), 0.68), new(Color.FromRgb(0xf2, 0xc5, 0x86), 0.8),
-            }, 90);
-            dc.DrawRectangle(sky, null, new Rect(0, 0, w, h));
-            dc.DrawEllipse(Fill(0xe6, 0xff, 0xe2, 0xaa), null, new Point(1380, 560), 88, 88);
-            dc.DrawGeometry(Fill(0xff, 0x4a, 0x3a, 0x5c), null, Geometry.Parse(
-                "M0,640 L180,520 L330,600 L520,450 L700,590 L880,500 L1080,610 L1300,470 L1500,580 L1700,500 L1920,590 L1920,1080 L0,1080 Z"));
-            dc.DrawGeometry(Fill(0xff, 0x2c, 0x2a, 0x3e), null, Geometry.Parse(
-                "M0,760 C300,690 520,720 760,700 C1000,680 1260,740 1500,700 C1680,672 1820,700 1920,690 L1920,1080 L0,1080 Z"));
-            dc.DrawGeometry(Fill(0xff, 0x1f, 0x1d, 0x2c), null, Geometry.Parse(
-                "M1560,700 L1560,560 L1545,560 L1575,505 L1605,560 L1590,560 L1590,700 Z"));
-
-            var frame = new Pen(Fill(0xcc, 0xe8, 0xdc, 0xc0), 3);
-            dc.DrawRoundedRectangle(Fill(0xe6, 0x0f, 0x13, 0x1f), frame, new Rect(200, 790, 1520, 250), 18, 18);
-            dc.DrawRoundedRectangle(Fill(0xff, 0x2a, 0x22, 0x33), frame, new Rect(240, 752, 270, 60), 12, 12);
-            dc.DrawText(Text("Old Captain", 30, Fill(0xff, 0xf2, 0xc5, 0x86)), new Point(268, 763));
-            for (var i = 0; i < lines.Length; i++) dc.DrawText(Text(lines[i], size, ink), new Point(left, top + i * step));
-        }
-        var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            dc.DrawDrawing(SampleScene.Draw(lines));
+        var bitmap = new RenderTargetBitmap((int)SampleScene.Width, (int)SampleScene.Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         var rel = Path.Combine("shots", "scene.jpg");
         var jpeg = new JpegBitmapEncoder { QualityLevel = 92 };
@@ -563,11 +534,8 @@ internal static class CardSnapshots
 
         PixelRect Box(int line, string word)
         {
-            var at = lines[line].IndexOf(word, StringComparison.Ordinal);
-            var x = left + Text(lines[line][..at], size, ink).WidthIncludingTrailingWhitespace;
-            var text = Text(word, size, ink);
-            var y = top + line * step;
-            return new PixelRect(x, y + 6, x + text.Width, y + text.Height - 6);
+            var r = SampleScene.WordBox(lines, line, word);
+            return new PixelRect(r.Left, r.Top, r.Right, r.Bottom);
         }
         return (rel, Box(0, "reconsider"), Box(1, "shit-stained"));
     }
@@ -770,6 +738,77 @@ internal static class CardSnapshots
         finally
         {
             picking.Close();
+        }
+    }
+
+    /// <summary>
+    /// <c>Glossa.exe --render-wizard &lt;folder&gt;</c> (debug build): the first-run wizard, every step, as a fresh install
+    /// sees it - a data folder of its own, nothing installed, nothing downloaded (the download lines are made up), the
+    /// card fixed so the pictures are the same on any PC: 16 GB, then 8 GB with the 26B chosen anyway, then none.
+    /// </summary>
+    public static void RenderWizard(string folder, ThemeManager theme)
+    {
+        Directory.CreateDirectory(folder);
+        var data = Path.Combine(folder, "data");
+        if (Directory.Exists(data)) Directory.Delete(data, recursive: true);
+        Environment.SetEnvironmentVariable("GLOSSA_DATA", data); // before anything reads DataPaths
+        var log = new Glossa.Core.Logging.FileLogger(Path.Combine(data, "logs"));
+        var http = new HttpClient();
+        var settings = new AppSettings { SetupDone = false };
+        var library = new Glossa.Core.Library.LibraryStore(DataPaths.Library);
+        var dictionaries = new Glossa.Core.Dictionaries.DictionaryService(DataPaths.Packs);
+        var host = new Ai.LlamaServerHost(log, http, () => -1, () => -1);
+        var services = new AppServices(() => settings, _ => { }, library, new Ai.KeyStore(Path.Combine(data, "keys.json")),
+            new Speech.SpeechService(Path.Combine(data, "audio"), () => settings.Speech),
+            new Ai.AiRouter(() => settings, host, http, http, _ => null, log), dictionaries, () => null, () => { }, http, http, http, theme, log);
+        var runtime = Glossa.Core.Llm.RuntimeCatalog.For("cuda")!;
+        var big = Glossa.Core.Llm.ModelCatalog.For("gemma26b")!;
+        (string?, long) card16 = ("NVIDIA GeForce RTX 5060 Ti", 16311), card8 = ("NVIDIA GeForce RTX 3070", 8192), none = (null, -1);
+        IReadOnlyList<(string, bool, string?)> lines =
+        [
+            ("JMdict: 40%, ещё 2 в очереди", false, null),
+            ("Движок llama.cpp: готово", false, null),
+            (string.Format(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"), "Gemma 4 26B: 2,1 из {0:0.0} ГБ", big.TotalSize / 1e9), false, null),
+            (Setup.DownloadStatus.Failed("Глаза", "Не удалось скачать: сеть недоступна"), true, "Не удалось скачать: сеть недоступна"),
+        ];
+        const int w = 1200, h = 820;
+
+        foreach (var themeName in new[] { "dark", "light" })
+        {
+            theme.Apply(themeName);
+            var wizard = new Setup.SetupWizard(services, card16, runtime);
+            wizard.Preview(0, []);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-1-empty-{themeName}.png"), w, h);
+            wizard.Preview(0, ["en", "ja"]);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-1-languages-{themeName}.png"), w, h);
+            wizard.Preview(1, ["en", "ja"], lines);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-2-model-16gb-{themeName}.png"), w, h);
+            wizard.Preview(2, ["en", "ja"], lines);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-3-key-{themeName}.png"), w, h);
+            wizard.PreviewRecording("LeftCtrl", "G");
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-3-key-recording-{themeName}.png"), w, h);
+            wizard.Preview(3, ["en", "ja", "zh"], lines);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-4-trial-{themeName}.png"), w, h);
+            wizard.Preview(3, ["en"], lines);
+            SaveWindow(wizard, Path.Combine(folder, $"wizard-4-trial-en-{themeName}.png"), w, h);
+            wizard.Close();
+        }
+
+        foreach (var themeName in new[] { "dark", "light" })
+        {
+            theme.Apply(themeName);
+            var small = new Setup.SetupWizard(services, card8, runtime);
+            small.Preview(1, ["zh"]);
+            SaveWindow(small, Path.Combine(folder, $"wizard-2-model-8gb-{themeName}.png"), w, h);
+            small.PreviewModel("gemma26b"); // more than the card holds: the warning
+            SaveWindow(small, Path.Combine(folder, $"wizard-2-model-8gb-26b-{themeName}.png"), w, h);
+            small.PreviewModel("light"); // the eyes offered
+            SaveWindow(small, Path.Combine(folder, $"wizard-2-model-8gb-lightmodel-{themeName}.png"), w, h);
+            small.Close();
+            var bare = new Setup.SetupWizard(services, none, runtime);
+            bare.Preview(1, ["ja"]);
+            SaveWindow(bare, Path.Combine(folder, $"wizard-2-model-nogpu-{themeName}.png"), w, h);
+            bare.Close();
         }
     }
 

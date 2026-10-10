@@ -395,8 +395,9 @@ public partial class MainWindow : Window
         var s = _services.Settings.LocalAi;
         var loaded = _services.Ai.Current?.Dictionary is not null;
         var state = s.Mode == "off" ? "выключена" : loaded ? "готова"
-            : !s.HasModel(s.Profile) ? Settings.ProfileTile.Absent(s.Profile)
-            : !s.HasRuntime() ? "без движка llama.cpp" : "выгружена";
+            : !s.HasModel(s.Profile) ? Setup.DownloadStatus.Of(_services, s.Profile) ?? Settings.ProfileTile.Absent(s.Profile)
+            : !s.HasRuntime() ? (Setup.DownloadStatus.Of(_services, Ai.ModelDownloads.Runtime) is { } engine ? $"ждёт движок ({engine})" : "без движка llama.cpp")
+            : "выгружена";
         var free = AiRouter.FreeVramMb();
         var vram = free >= 0 ? string.Format(CultureInfo.GetCultureInfo("ru-RU"), ", свободно {0:0.0} ГБ видеопамяти", free / 1024.0) : "";
         var title = Settings.ProfileTile.Title(s.Profile);
@@ -417,6 +418,7 @@ public partial class MainWindow : Window
     {
         SettingsPage.Flush();
         if (_services.Settings.CloseToTray) Close();
+        else if (Application.Current is App app) app.Quit();
         else Application.Current.Shutdown();
     }
 

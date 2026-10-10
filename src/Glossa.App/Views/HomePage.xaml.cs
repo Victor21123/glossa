@@ -557,16 +557,23 @@ public partial class HomePage : UserControl
         var s = services.Settings;
         var ai = s.LocalAi;
         var loaded = services.Ai.Current?.Dictionary is not null;
+        var modelComing = Setup.DownloadStatus.Of(services, ai.Profile);
+        var engineComing = Setup.DownloadStatus.Of(services, Ai.ModelDownloads.Runtime);
         AiState.Text = s.DictionaryEngine != "local" ? $"Карточку делает \"{s.DictionaryEngine}\""
             : ai.Mode == "off" ? "Выключен - только справочники"
             : loaded ? "Загружена и готова"
-            : !ai.HasModel(ai.Profile) ? $"Модель {Settings.ProfileTile.Absent(ai.Profile)}"
-            : !ai.HasRuntime() ? "Движок не скачан"
+            : !ai.HasModel(ai.Profile) ? $"Модель {modelComing ?? Settings.ProfileTile.Absent(ai.Profile)}"
+            : !ai.HasRuntime() ? $"Движок {engineComing ?? "не скачан"}"
             : "Выгружена - загрузится при поиске";
+        // Nothing to ask for while it is already on its way.
         string? missing = s.DictionaryEngine != "local" || ai.Mode == "off" ? null
-            : !ai.HasModel(ai.Profile) ? (ai.Profile == "custom" ? "Выбери файл модели в \"Настройках ИИ\"." : "Скачай модель в \"Настройках ИИ\".")
-            : !ai.HasRuntime() ? "Скачай движок в \"Настройках ИИ\"."
+            : !ai.HasModel(ai.Profile) ? (modelComing is not null ? null
+                : ai.Profile == "custom" ? "Выбери файл модели в \"Настройках ИИ\"." : "Скачай модель в \"Настройках ИИ\".")
+            : !ai.HasRuntime() ? (engineComing is not null ? null : "Скачай движок в \"Настройках ИИ\".")
             : null;
+        var downloads = Setup.DownloadStatus.Running(services);
+        AiDownloadLines.Text = string.Join("\n", downloads);
+        AiDownloads.Visibility = Shown(downloads.Count > 0);
         AiMissing.Content = missing ?? _aiError;
         AiMissing.Visibility = Shown(missing is not null || _aiError is not null);
         var router = services.Ai;

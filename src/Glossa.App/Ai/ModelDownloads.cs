@@ -25,6 +25,9 @@ public sealed class ModelDownloads(HttpClient proxied, HttpClient direct, ILog l
 
     public ModelProgress? ProgressOf(string key) => _progress.TryGetValue(key, out var p) ? p : null;
 
+    /// <summary>How the text of a failed download starts (the wizard shortens it for its rows).</summary>
+    public const string FailedPrefix = "Не удалось скачать: ";
+
     public string? ErrorOf(string key) => _errors.GetValueOrDefault(key);
 
     /// <summary>
@@ -93,7 +96,7 @@ public sealed class ModelDownloads(HttpClient proxied, HttpClient direct, ILog l
         catch (Exception ex)
         {
             log.Error("download", ex);
-            _errors[key] = ex is InvalidDataException ? ex.Message : "Не удалось скачать: " + ex.Message;
+            _errors[key] = ex is InvalidDataException ? ex.Message : FailedPrefix + ex.Message;
         }
         finally
         {

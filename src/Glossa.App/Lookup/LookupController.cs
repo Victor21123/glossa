@@ -203,7 +203,13 @@ public sealed class LookupController(
 
     public void SaveCurrent()
     {
-        if (_pending is { } p) Save(p);
+        if (_pending is not { } p) return;
+        if (p.Run.Context.Trial)
+        {
+            vm.Status = "Это проба: слово не сохраняется.";
+            return;
+        }
+        Save(p);
     }
 
     /// <summary>Pronounces the headword of the current card.</summary>
@@ -227,7 +233,7 @@ public sealed class LookupController(
     /// --selftest drives it with saved screenshots, so the whole path is checked without touching the screen.
     /// </summary>
     public Task RunAsync(CapturedFrame frame, int x, int y, string title, string exe, Stopwatch sw) =>
-        RunAsync(frame, x, y, new LookupContext(settings().Hotkey, title, exe), sw, null);
+        RunAsync(frame, x, y, new LookupContext(settings().Hotkey, title, exe) { Trial = Trial }, sw, null);
 
     private async Task RunAsync(CapturedFrame frame, int x, int y, LookupContext context, Stopwatch sw, OcrPage? whole)
     {
@@ -490,7 +496,7 @@ public sealed class LookupController(
         popup.ShowNear(hit.Box);
         run.Card = sw.ElapsedMilliseconds;
         // A lookup counts once: the word corrected by hand (F2) is the same lookup shown again.
-        if (page is not null) CountActivity(DayAction.Lookup);
+        if (page is not null) CountActivity(DayAction.Lookup, run.Context);
         log.Info($"lookup '{hit.Word}' [{lang}] capture {run.Capture} ms, ocr {run.Ocr} ms" +
                  (page is null ? " (spelled by the user)" : $" ({page.Elapsed.TotalMilliseconds:F0})") +
                  $", card {run.Card} ms, {sections.Count} dictionaries");
@@ -521,7 +527,7 @@ public sealed class LookupController(
             vm.IsBusy = false;
             vm.Timing = string.Format(Russian, "готовая карточка, {0:0.0} с", sw.Elapsed.TotalSeconds);
             Report($"слово \"{hit.Word}\", готовая карточка", ok: true, stages: Stages(sw.ElapsedMilliseconds, sw.ElapsedMilliseconds));
-            if (s.AutoSaveWords || run.SaveAnyway) Save(pending);
+            if (!run.Context.Trial && (s.AutoSaveWords || run.SaveAnyway)) Save(pending);
             return true;
         }
         if (Cached()) return;
@@ -704,7 +710,7 @@ public sealed class LookupController(
             Stages(tFirst, sw.ElapsedMilliseconds));
 
         if (pending.Card.Error is null && !ct.IsCancellationRequested) _cache.Put(cacheKey, pending.Card);
-        if ((s.AutoSaveWords || run.SaveAnyway) && pending.Card.Error is null && !ct.IsCancellationRequested) Save(pending);
+        if (!run.Context.Trial && (s.AutoSaveWords || run.SaveAnyway) && pending.Card.Error is null && !ct.IsCancellationRequested) Save(pending);
         }
     }
 
@@ -892,7 +898,7 @@ public sealed class LookupController(
         vm.ContextTranslation = translation;
         LastTranslation = (text, translation);
         KeepQuote(frame, zone, text, translation, lang, context, QuoteSource.Zone);
-        CountActivity(DayAction.Zone);
+        CountActivity(DayAction.Zone, context);
         vm.IsBusy = false;
         vm.Status = null;
         vm.Timing = string.Format(Russian, "ИИ {0:0.0} с, {1}", sw.Elapsed.TotalSeconds, model);
@@ -1001,7 +1007,7 @@ public sealed class LookupController(
         vm.ContextTranslation = text;
         LastTranslation = (block.Text, text);
         KeepQuote(frame, block.Box, block.Text, text, lang, context, QuoteSource.Line);
-        CountActivity(DayAction.Line);
+        CountActivity(DayAction.Line, context);
         vm.IsBusy = false;
         vm.Status = null;
         vm.Timing = string.Format(Russian, "ИИ {0:0.0} с, {1}", sw.Elapsed.TotalSeconds, model);
@@ -1019,12 +1025,25 @@ public sealed class LookupController(
     public bool Counting { get; set; } = true;
 
     /// <summary>
+    /// The first-run wizard's trial scene (P5, 2026-10-04): the card shows as usual, but the word is not saved and the
+    /// lookup is not a day of the series - nothing of the trial stays. Read at the key press into
+    /// <see cref="LookupContext.Trial"/>, which every save and count checks; set on the window's thread.
+    /// </summary>
+    public bool Trial
+    {
+        get => Volatile.Read(ref _trial);
+        set => Volatile.Write(ref _trial, value);
+    }
+
+    private bool _trial;
+
+    /// <summary>
     /// One action for the series of days with Glossa, the same in every mode (decided 2026-09-30): a word looked up, a
     /// line translated. Study answers count where they are saved. Never fails the lookup or translation it follows.
     /// </summary>
-    public void CountActivity(string kind)
+    public void CountActivity(string kind, LookupContext context)
     {
-        if (!Counting) return;
+        if (!Counting || context.Trial) return;
         try
         {
             library.AddActivity(kind, DateTime.UtcNow);
@@ -1047,7 +1066,7 @@ public sealed class LookupController(
         string source)
     {
         var s = settings().Quotes;
-        if (!s.Save || string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(translation)) return false;
+        if (!s.Save || context.Trial || string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(translation)) return false;
         var quote = new Quote
         {
             Language = lang, Text = text.Trim(), Translation = translation.Trim(), Source = source,
@@ -1229,7 +1248,14 @@ public sealed class LookupController(
 /// Where a lookup came from: the keys or button that started it ("Alt+Q", "Кнопка 5", "LB+RB"), the game's window title
 /// and program ("P5R.exe", stored with the word), and what the game's profile chose (language, AI), if any.
 /// </summary>
-public sealed record LookupContext(string Trigger, string Title, string Exe, Glossa.Core.Games.GameChoices? Choices = null);
+public sealed record LookupContext(string Trigger, string Title, string Exe, Glossa.Core.Games.GameChoices? Choices = null)
+{
+    /// <summary>
+    /// Started on the first-run wizard's trial step (<see cref="LookupController.Trial"/> at the key press): nothing of it
+    /// stays - no word, no quote, no day of the series - even if the card is still being made when the trial step is left.
+    /// </summary>
+    public bool Trial { get; init; }
+}
 
 /// <summary>One lookup as the user saw it: when, which keys, what came of it; the AI time when there was a card.</summary>
 public sealed record LookupReport(DateTime At, string Keys, string Result, bool Ok, double? AiSeconds = null, string? Model = null,
