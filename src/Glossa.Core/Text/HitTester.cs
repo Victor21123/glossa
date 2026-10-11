@@ -223,12 +223,57 @@ public sealed class HitTester
         if (InList(lines, anchor, listCache)) return [anchor];
 
         var result = new List<OcrLine> { anchor };
-        for (var current = anchor; Neighbour(lines, current, above: true, result, used) is { } up && SameParagraph(up, current) && !InList(lines, up, listCache); current = up)
+        for (var current = anchor; Neighbour(lines, current, above: true, result, used) is { } up && SameParagraph(up, current)
+             && !InList(lines, up, listCache) && !IsNamePlate(lines, up, current, used); current = up)
             result.Insert(0, up);
-        for (var current = anchor; Neighbour(lines, current, above: false, result, used) is { } down && SameParagraph(current, down) && !InList(lines, down, listCache); current = down)
+        // Only the top line of the paragraph can be a name plate: from it, the box below is somebody else's text.
+        for (var current = anchor; Neighbour(lines, current, above: false, result, used) is { } down && SameParagraph(current, down)
+             && !InList(lines, down, listCache) && !(current == result[0] && IsNamePlate(lines, current, down, used)); current = down)
             result.Add(down);
         return result;
     }
+
+    /// <summary>
+    /// A speaker's name plate over the dialogue (2026-10-11, corpus: 28 of 98 frames with a speaker had the name glued
+    /// to the line, and the card took it for an address - "Dunstan, ты легко найдёшь..."): the top line of its paragraph,
+    /// a name - up to 3 words each starting with a capital ("Dunstan", "Mayor Pavel Grayson", "KIAN") or up to 6 kana and
+    /// kanji (恵那, 久慈川りせ) - with nothing that ends or carries a sentence, at most half as wide as the line under it.
+    /// Set tight and in the same font, it passes <see cref="SameParagraph"/>, so it is told by what it says and how short
+    /// it is. A short first line of speech ends with punctuation or has a lower-case word ("Hey!", "and so", "I am") and
+    /// stays. Not caught: a plate wider than a one-word line under it (久慈川りせ over あれ？).
+    /// </summary>
+    private static bool IsNamePlate(List<OcrLine> lines, OcrLine upper, OcrLine lower, IReadOnlySet<OcrLine>? used)
+    {
+        if (upper.Vertical || lower.Vertical || upper.Box.Width >= lower.Box.Width * PlateWidth) return false;
+        var name = upper.Text.Trim().Trim('【', '】', '[', ']').Trim();
+        if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || NameMarks.Contains(c))) return false;
+        if (Scripts.ContainsCjk(name))
+        {
+            if (name.Count(c => !char.IsWhiteSpace(c)) > PlateCjkChars) return false;
+        }
+        else
+        {
+            var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Every word of a name starts with a capital (or is a digit, "2B"); a narrow bubble's first line is speech
+            // with a lower-case word in it ("I am / not going / to the / market.", "Я не / собираюсь...").
+            if (words.Length > PlateWords || name.Length > PlateLatinChars || words.Any(w => !char.IsUpper(w[0]) && !char.IsDigit(w[0])))
+                return false;
+        }
+        // A short line with text above it that joins it is inside a paragraph ("...all the way to / Tokyo / and meet him").
+        return !(Neighbour(lines, upper, above: true, [upper], used) is { } over && SameParagraph(over, upper));
+    }
+
+    /// <summary>A name plate is at most this share of the line under it (the corpus: 7-43%).</summary>
+    private const double PlateWidth = 0.5;
+
+    /// <summary>
+    /// A name on a plate: up to 3 words; up to 6 kana and kanji (the corpus: 2-5, 恵那 to 久慈川りせ). A 7-character first
+    /// line of a centred box is speech ("建物を壊しつつ / 現在も香住町方面に北進中です", ja_juusanki_01, 48% as wide).
+    /// </summary>
+    private const int PlateWords = 3, PlateLatinChars = 24, PlateCjkChars = 6;
+
+    /// <summary>What a name may have besides letters and digits: spaces, apostrophes, hyphens, the dots between parts of a name.</summary>
+    private const string NameMarks = " '’-‐・·＝";
 
     /// <summary>An empty cache of list verdicts (by line, not by value) for the calls of <see cref="ParagraphOf"/> over one page.</summary>
     internal static Dictionary<OcrLine, bool> NewListCache() => new(ReferenceEqualityComparer.Instance);
