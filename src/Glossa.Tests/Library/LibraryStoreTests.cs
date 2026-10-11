@@ -139,6 +139,37 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_lookup_saved_and_unsaved_from_the_card_again_and_again_leaves_the_library_as_it_was()
+    {
+        using var store = new LibraryStore(_path);
+        SavedWord Seen(string sentence) =>
+            new() { Language = "ja", Word = "仕事", Translation = "работа", Context = sentence, ShotFile = $"shots/{sentence.Length}.jpg" };
+
+        // A word the lookup created: S, S, S, S on the card leaves nothing behind, not even a deleted row.
+        for (var i = 0; i < 2; i++)
+        {
+            store.Record(Seen("仕事が終わった。"), newLookup: true, out var created);
+            Assert.Single(store.List());
+            store.Retract(created!);
+            Assert.Empty(store.List());
+        }
+        Assert.Empty(store.ListDeleted());
+
+        // A word that was there before keeps its own sentence and count through every toggle.
+        var id = store.Record(Seen("仕事に行く。"), newLookup: true);
+        for (var i = 0; i < 2; i++)
+        {
+            store.Record(Seen("仕事が終わった。"), newLookup: true, out var again);
+            Assert.Equal(2, store.List()[0].Lookups);
+            store.Retract(again!);
+        }
+        var kept = Assert.Single(store.List());
+        Assert.Equal(id, kept.Id);
+        Assert.Equal(1, kept.Lookups);
+        Assert.Equal("仕事に行く。", Assert.Single(kept.Contexts).Context);
+    }
+
+    [Fact]
     public void A_meaning_picture_is_kept_through_edits_and_replaced_and_its_query_comes_from_the_first_card()
     {
         using var store = new LibraryStore(_path);

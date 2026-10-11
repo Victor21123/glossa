@@ -75,7 +75,7 @@
                             <DataTrigger Binding="{Binding IsSaved}" Value="True">
                                 <Setter TargetName="Mark" Property="Stroke" Value="{DynamicResource Accent}" />
                                 <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource Accent}" />
-                                <Setter Property="ToolTip" Value="Слово в твоём словаре" />
+                                <Setter Property="ToolTip" Value="Слово в твоём словаре. Убрать (S)" />
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -427,7 +427,7 @@
                         <DockPanel TextElement.FontSize="12.5" TextElement.Foreground="{DynamicResource Muted}">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Border Style="{StaticResource KbdBox}"><TextBlock Text="S" Style="{StaticResource KbdText}" /></Border>
-                                <TextBlock Text="сохранить" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding SaveHint}" Margin="0,0,10,0" VerticalAlignment="Center" />
                                 <Border Style="{StaticResource KbdBox}"><TextBlock Text="Esc" Style="{StaticResource KbdText}" /></Border>
                                 <Border BorderBrush="{DynamicResource Rule}" BorderThickness="1,0,0,0" Margin="6,0,0,0" Padding="10,0,0,0"
                                         Visibility="{Binding Footer, Converter={StaticResource NullToCollapsed}}">
@@ -563,7 +563,7 @@
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal">
                                             <Border Style="{StaticResource KbdBox}"><TextBlock Text="S" Style="{StaticResource KbdText}" /></Border>
-                                            <TextBlock Text="сохранить" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding SaveHint}" Margin="0,0,12,0" VerticalAlignment="Center" />
                                             <Border Style="{StaticResource KbdBox}"><TextBlock Text="P" Style="{StaticResource KbdText}" /></Border>
                                             <TextBlock Text="звук" Margin="0,0,12,0" VerticalAlignment="Center" />
                                             <Border Style="{StaticResource KbdBox}"><TextBlock Text="Esc" Style="{StaticResource KbdText}" /></Border>

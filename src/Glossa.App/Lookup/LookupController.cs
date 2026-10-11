@@ -56,8 +56,11 @@ public sealed class LookupController(
         public required WordCard Card { get; set; }
         public string? SavedId { get; set; }
 
-        /// <summary>What the first save added to the library, taken back if the user corrects the word.</summary>
+        /// <summary>What the first save added to the library, taken back if the user corrects the word or unsaves it.</summary>
         public RecordedLookup? Added { get; set; }
+
+        /// <summary>The user took the word back out (S on a saved card): the finished card must not autosave it again.</summary>
+        public bool Declined { get; set; }
 
         /// <summary>The word as recognized, when the model read it differently (offered back when correcting).</summary>
         public string? Misread { get; set; }
@@ -201,7 +204,14 @@ public sealed class LookupController(
     private void Report(string trigger, string result, bool ok, double? aiSeconds = null, string? model = null, LookupStages? stages = null) =>
         Reported?.Invoke(new LookupReport(DateTime.Now, trigger, result, ok, aiSeconds, model, stages));
 
-    public void SaveCurrent()
+    /// <summary>A word left the library from the card (S on a saved word): the open "Словарь" reloads.</summary>
+    public event Action? WordRemoved;
+
+    /// <summary>
+    /// S, the bookmark or X on the pad: saves the card's word, and on a saved card takes this lookup back out - a word
+    /// it created goes away with its frame, a word that was there before loses only this sentence (its study stays).
+    /// </summary>
+    public void ToggleSave()
     {
         if (_pending is not { } p) return;
         if (p.Run.Context.Trial)
@@ -209,8 +219,43 @@ public sealed class LookupController(
             vm.Status = "Это проба: слово не сохраняется.";
             return;
         }
-        Save(p);
+        if (p.SavedId is null)
+        {
+            p.Declined = false;
+            Save(p);
+        }
+        else
+        {
+            Unsave(p);
+        }
     }
+
+    private void Unsave(Pending p)
+    {
+        try
+        {
+            if (p.Added is { } added)
+                foreach (var shot in library.Retract(added)) DeleteShot(shot);
+            p.Added = null;
+            p.SavedId = null;
+            p.Declined = true;
+            vm.IsSaved = false;
+            WordRemoved?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            log.Error("Unsave failed", ex);
+            vm.Error = "Не удалось убрать слово: " + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Whether the card goes to the library when it is ready: by autosave (or as the corrected spelling of a saved word)
+    /// unless the user took it back out, and always when the user saved it by hand while the AI was still writing - the
+    /// first save held only the dictionary part.
+    /// </summary>
+    private static bool Keeps(Pending p, Run run, AppSettings s) =>
+        !run.Context.Trial && !p.Declined && (s.AutoSaveWords || run.SaveAnyway || p.SavedId is not null);
 
     /// <summary>Pronounces the headword of the current card.</summary>
     public async void Speak()
@@ -527,7 +572,7 @@ public sealed class LookupController(
             vm.IsBusy = false;
             vm.Timing = string.Format(Russian, "готовая карточка, {0:0.0} с", sw.Elapsed.TotalSeconds);
             Report($"слово \"{hit.Word}\", готовая карточка", ok: true, stages: Stages(sw.ElapsedMilliseconds, sw.ElapsedMilliseconds));
-            if (!run.Context.Trial && (s.AutoSaveWords || run.SaveAnyway)) Save(pending);
+            if (Keeps(pending, run, s)) Save(pending);
             return true;
         }
         if (Cached()) return;
@@ -710,7 +755,7 @@ public sealed class LookupController(
             Stages(tFirst, sw.ElapsedMilliseconds));
 
         if (pending.Card.Error is null && !ct.IsCancellationRequested) _cache.Put(cacheKey, pending.Card);
-        if (!run.Context.Trial && (s.AutoSaveWords || run.SaveAnyway) && pending.Card.Error is null && !ct.IsCancellationRequested) Save(pending);
+        if (Keeps(pending, run, s) && pending.Card.Error is null && !ct.IsCancellationRequested) Save(pending);
         }
     }
 

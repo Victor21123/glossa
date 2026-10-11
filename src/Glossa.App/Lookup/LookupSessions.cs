@@ -542,7 +542,7 @@ public sealed class LookupSessions
             _ = LookAtAsync((int)(w.Box.Left + Math.Min(w.Box.Width, w.Box.Height) / 2), (int)w.Box.CenterY);
             return;
         }
-        if (pressed.HasFlag(PadButtons.X)) _controller.SaveCurrent();
+        if (pressed.HasFlag(PadButtons.X)) _controller.ToggleSave();
         if (pressed.HasFlag(PadButtons.Y)) _controller.Speak();
         Step();
         if ((state & (Pad.Up | Pad.Down | Pad.Left | Pad.Right)) != 0) _repeatTimer.Start();

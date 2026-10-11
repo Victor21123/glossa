@@ -218,7 +218,7 @@ public partial class App : Application
                                && !last.Equals("Glossa.exe", StringComparison.OrdinalIgnoreCase)
                                && LookupController.ForegroundExe().Equals(last, StringComparison.OrdinalIgnoreCase);
         _controller.Reported += _services.Report;
-        _popup.SaveRequested += _controller.SaveCurrent;
+        _popup.SaveRequested += _controller.ToggleSave;
         _popup.SpeakRequested += _controller.Speak;
         _popup.IsVisibleChanged += (_, _) => OnPopupVisibility(_popup.IsVisible);
         _popup.CorrectRequested += StartCorrection;
@@ -230,6 +230,7 @@ public partial class App : Application
             if (ev.PropertyName == nameof(LookupViewModel.IsSaved) && vm.IsSaved) _services.NotifyLibraryChanged();
         };
         _controller.QuoteKept += _services.NotifyLibraryChanged;
+        _controller.WordRemoved += _services.NotifyLibraryChanged;
         _controller.ActivityCounted += _services.NotifyActivity;
         // Settings apply as they change; the AI is restarted only when something it runs on changed.
         _aiState = AiState(_settings);
@@ -521,7 +522,7 @@ public partial class App : Application
             case HotkeyLookup: _sessions?.Pointer(_settings.Hotkey); break;
             case HotkeyClose: _sessions?.Escape(); break;
             case HotkeyWindow: ShowMain(); break;
-            case HotkeySave: _controller?.SaveCurrent(); break;
+            case HotkeySave: _controller?.ToggleSave(); break;
             case HotkeySpeak: _controller?.Speak(); break;
             case HotkeyDetails: _controller?.OnDetails(); break;
             case HotkeyReveal: _popup?.RevealTranslation(); break;

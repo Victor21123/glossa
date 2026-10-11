@@ -335,7 +335,18 @@ public sealed class LookupViewModel : ObservableObject
             if (SetProperty(ref _error, value) && value is not null) Status = null;
         }
     }
-    public bool IsSaved { get => _isSaved; set => SetProperty(ref _isSaved, value); }
+    public bool IsSaved
+    {
+        get => _isSaved;
+        set
+        {
+            if (SetProperty(ref _isSaved, value)) OnPropertyChanged(nameof(SaveHint));
+        }
+    }
+
+    /// <summary>What S (and the bookmark) does now: a saved word is taken back out.</summary>
+    public string SaveHint => _isSaved ? "убрать" : "сохранить";
+
     public bool IsBusy { get => _isBusy; set => SetProperty(ref _isBusy, value); }
 
     /// <summary>A one-line notice instead of a card ("no text under the cursor").</summary>
