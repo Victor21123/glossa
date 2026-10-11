@@ -28,8 +28,11 @@ internal static class SelfTest
     /// <param name="Zone">«Зона»: the rectangle drawn around the text [left, top, right, bottom], else 900x120 around the point.</param>
     private sealed record Case(string Id, string? Image, string Word, double? X = null, double? Y = null, double[]? Zone = null);
 
+    /// <param name="Context">The sentence the card was made for, as the app read it from the frame.</param>
+    /// <param name="Card">What the card said: the word, its dictionary form and reading, its translation here, the sentence's
+    /// translation and the register - to judge the AI on many frames without opening each card.</param>
     private sealed record Result(string Id, string Word, string Outcome, bool Ok, LookupStages? Stages, double GlossaCpu, double ServerCpu,
-        double GlossaMb, double ServerMb, int VramFreeMb)
+        double GlossaMb, double ServerMb, int VramFreeMb, string? Context = null, string? Card = null)
     {
         public double CpuSeconds => GlossaCpu + ServerCpu;
     }
@@ -97,6 +100,7 @@ internal static class SelfTest
             var (x, y) = point;
 
             last = null;
+            var hitBefore = controller.Current?.Hit;
             var before = LoadMeter.Sample(host);
             try
             {
@@ -117,8 +121,16 @@ internal static class SelfTest
             minFree = Math.Min(minFree, after.VramFreeMb);
             var outcome = last?.Result ?? "нет отчёта";
             if (mode is "line" or "zone" && controller.LastTranslation is { } tr) outcome += $" | {tr.Original} => {tr.Translation}";
+            // Only a card this case made: when nothing was found under the point, the previous case's card is still there.
+            var shown = mode is not ("line" or "zone") && controller.Current is { } cur && !ReferenceEquals(cur.Hit, hitBefore)
+                ? cur
+                : default((Glossa.Core.Text.WordHit Hit, Glossa.Core.Lookup.WordCard Card)?);
+            var card = shown?.Card is { } wc
+                ? $"{wc.Word} [{wc.DictionaryForm}] {wc.Reading} => {wc.Translation} | {wc.ContextTranslation} | {wc.Register}{(wc.Error is { } err ? " | ошибка: " + err : "")}"
+                : null;
             results.Add(new Result(c.Id, c.Word, outcome, last?.Ok ?? false, last?.Stages,
-                after.GlossaCpu - before.GlossaCpu, after.ServerCpu - before.ServerCpu, after.GlossaMb, after.ServerMb, after.VramFreeMb));
+                after.GlossaCpu - before.GlossaCpu, after.ServerCpu - before.ServerCpu, after.GlossaMb, after.ServerMb, after.VramFreeMb,
+                shown?.Hit.Context, card));
         }
         // The first words again: «Помнить готовые карточки» must open them at once, without the AI.
         foreach (var c in cases.Where(c => points.ContainsKey(c.Id)).Take(3))

@@ -95,6 +95,9 @@ public sealed class LookupController(
     /// <summary>The word the card is about, as the frame reads it (what F2 starts correcting).</summary>
     public string? CurrentWord => _pending?.Hit.Word;
 
+    /// <summary>The card shown now and the place it was made for (the selftest writes them down to judge the AI).</summary>
+    public (WordHit Hit, WordCard Card)? Current => _pending is { } p ? (p.Hit, p.Card) : null;
+
     /// <summary>
     /// Spellings to offer when the user corrects the word: the recognizer's own reading if the model changed it, then
     /// dictionary words a letter or two away (Latin script), the commonest first. Takes up to ~0.1 s: call off the UI thread.
