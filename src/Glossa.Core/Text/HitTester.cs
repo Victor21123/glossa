@@ -89,6 +89,13 @@ public sealed class HitTester
         var lineIdx = paragraph.IndexOf(line);
         var searchFrom = lineStarts[lineIdx];
         var offset = text.IndexOf(word, searchFrom, StringComparison.Ordinal);
+        // The speaker printed before the speech is not part of it: the card took "Jill:" for an address. Kept when the
+        // lookup is on the name itself.
+        if (SpeakerLabel(text) is var label and > 0 && offset >= label)
+        {
+            text = text[label..];
+            offset -= label;
+        }
         var (context, contextOffset) = SentenceAround(text, offset, word.Length);
 
         return new WordHit(word, box, line.Text, context, contextOffset, script, score, line.Vertical);
@@ -224,11 +231,11 @@ public sealed class HitTester
 
         var result = new List<OcrLine> { anchor };
         for (var current = anchor; Neighbour(lines, current, above: true, result, used) is { } up && SameParagraph(up, current)
-             && !InList(lines, up, listCache) && !IsNamePlate(lines, up, current, used); current = up)
+             && !InList(lines, up, listCache) && !IsNamePlate(lines, up, current); current = up)
             result.Insert(0, up);
         // Only the top line of the paragraph can be a name plate: from it, the box below is somebody else's text.
         for (var current = anchor; Neighbour(lines, current, above: false, result, used) is { } down && SameParagraph(current, down)
-             && !InList(lines, down, listCache) && !(current == result[0] && IsNamePlate(lines, current, down, used)); current = down)
+             && !InList(lines, down, listCache) && !(current == result[0] && IsNamePlate(lines, current, down)); current = down)
             result.Add(down);
         return result;
     }
@@ -242,14 +249,19 @@ public sealed class HitTester
     /// it is. A short first line of speech ends with punctuation or has a lower-case word ("Hey!", "and so", "I am") and
     /// stays. Not caught: a plate wider than a one-word line under it (久慈川りせ over あれ？).
     /// </summary>
-    private static bool IsNamePlate(List<OcrLine> lines, OcrLine upper, OcrLine lower, IReadOnlySet<OcrLine>? used)
+    private static bool IsNamePlate(List<OcrLine> lines, OcrLine upper, OcrLine lower)
     {
-        if (upper.Vertical || lower.Vertical || upper.Box.Width >= lower.Box.Width * PlateWidth) return false;
+        // Against the widest line of the text under it: the first line may be a short address (スティア over ユーシアさん /
+        // ザ・麺作ってくれるかな？, ja_octopathzero_01 - 64% of the first line, 33% of the box).
+        if (upper.Vertical || lower.Vertical || upper.Box.Width >= WidestBelow(lines, lower) * PlateWidth) return false;
         var name = upper.Text.Trim().Trim('【', '】', '[', ']').Trim();
+        // "宁州散修未逐风：" (zh_michangsheng_01): a colon after it says it is a speaker, so a longer name passes.
+        var colon = name.Length > 1 && name[^1] is ':' or '：';
+        if (colon) name = name[..^1].TrimEnd();
         if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || NameMarks.Contains(c))) return false;
         if (Scripts.ContainsCjk(name))
         {
-            if (name.Count(c => !char.IsWhiteSpace(c)) > PlateCjkChars) return false;
+            if (name.Count(c => !char.IsWhiteSpace(c)) > (colon ? MarkedCjkChars : PlateCjkChars)) return false;
         }
         else
         {
@@ -260,7 +272,21 @@ public sealed class HitTester
                 return false;
         }
         // A short line with text above it that joins it is inside a paragraph ("...all the way to / Tokyo / and meet him").
-        return !(Neighbour(lines, upper, above: true, [upper], used) is { } over && SameParagraph(over, upper));
+        // Judged on the frame itself, not on what is already taken: the address under a plate set apart is not a plate.
+        return !(Neighbour(lines, upper, above: true, [upper], null) is { } over && SameParagraph(over, upper));
+    }
+
+    /// <summary>The widest line of the paragraph that runs down from <paramref name="top"/>.</summary>
+    private static double WidestBelow(List<OcrLine> lines, OcrLine top)
+    {
+        var chain = new List<OcrLine> { top };
+        var widest = top.Box.Width;
+        for (var current = top; Neighbour(lines, current, above: false, chain, null) is { } next && SameParagraph(current, next); current = next)
+        {
+            chain.Add(next);
+            widest = Math.Max(widest, next.Box.Width);
+        }
+        return widest;
     }
 
     /// <summary>A name plate is at most this share of the line under it (the corpus: 7-43%).</summary>
@@ -271,6 +297,71 @@ public sealed class HitTester
     /// line of a centred box is speech ("建物を壊しつつ / 現在も香住町方面に北進中です", ja_juusanki_01, 48% as wide).
     /// </summary>
     private const int PlateWords = 3, PlateLatinChars = 24, PlateCjkChars = 6;
+
+    /// <summary>A name marked as a speaker (a colon after it, 【】 around it, a quote right after it) may be this long.</summary>
+    private const int MarkedCjkChars = 8;
+
+    /// <summary>
+    /// How long the speaker label at the start of a paragraph's text is ("Jill: ", "【Takeru】", "Narrator - ", ダリア before
+    /// 「), or 0. Only marked labels count: a colon or a spaced dash after a name, 【】 around it, an opening quote right after
+    /// a kana/kanji name. Not a stutter ("Well- I mean"), lower-case speech ("he said: run") or a time ("18:51"). The
+    /// corpus had 9 frames with the speaker printed this way (2026-10-11).
+    /// </summary>
+    internal static int SpeakerLabel(string text)
+    {
+        if (text.Length < 4) return 0;
+        // 【Takeru】What... / 【武】「...」: brackets also hold modes and items (【宇宙迷子モード】観察力に優れ, 【回復薬】を使った),
+        // so it is a speaker only when speech starts right after them - a quote or a capital.
+        // The recognizer reads the full-width brackets as plain ones now and then: 【Takeru][Just follow me (en_muvluv_01).
+        if (text[0] == '【' && text.IndexOfAny(['】', ']']) is var close and > 1 && IsName(text[1..close], MarkedCjkChars)
+            && SkipSpaces(text, close + 1) is var speech && speech < text.Length
+            && (SpeechOpeners.Contains(text[speech]) || char.IsUpper(text[speech])))
+            return speech;
+
+        // ダリア「...」: the quote stays, it is part of the speech.
+        var quote = text.IndexOfAny(['「', '『']);
+        if (quote is > 0 and <= MarkedCjkChars && Scripts.ContainsCjk(text[..quote]) && IsName(text[..quote], MarkedCjkChars))
+            return quote;
+
+        // Jill: ... / シャドウハート: ... / Narrator - ... A colon marks a speaker clearly enough for a long creature's name
+        // (マインド・フレイヤー：, ja_bg3_01); narration before a colon ends in a particle or a verb of speech (他问：).
+        foreach (var sep in Separators)
+            if (text.IndexOf(sep, StringComparison.Ordinal) is var at and > 0 && at <= PlateLatinChars
+                && IsName(text[..at].TrimEnd(), sep.Trim() is ":" or "：" ? ColonCjkChars : MarkedCjkChars)
+                && SkipSpaces(text, at + sep.Length) is var rest && rest < text.Length)
+                return rest;
+        return 0;
+    }
+
+    /// <summary>Kana and kanji a name before a colon may have (マインド・フレイヤー is 10).</summary>
+    private const int ColonCjkChars = 12;
+
+    private static readonly string[] Separators = [":", "：", " - ", " — ", " – "];
+
+    /// <summary>What speech starts with after a speaker's brackets; [ is 「 as the recognizer sometimes reads it.</summary>
+    private const string SpeechOpeners = "「『“\"'(（[";
+
+    /// <summary>Japanese particles and Chinese verbs of speech that end a clause before a quote or colon, never a name.</summary>
+    private const string ClauseEnds = "はがとにのをでもへ说道问喊叫曰笑讲說問講";
+
+    private static int SkipSpaces(string text, int i)
+    {
+        while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+        return i;
+    }
+
+    /// <summary>A name as on a plate: letters (at least one), digits and name marks; up to 3 capitalized words, or kana and kanji.</summary>
+    private static bool IsName(string text, int cjkChars)
+    {
+        var name = text.Trim();
+        if (name.Length == 0 || !name.Any(char.IsLetter) || !name.All(c => char.IsLetterOrDigit(c) || NameMarks.Contains(c))) return false;
+        // 他说「走吧」, 彼は「...」, 他问：... are narration: before the quote or colon is a clause that ends with a particle or
+        // a verb of speech, not a name (the price: a name like まこと, ending in と, keeps its label).
+        if (Scripts.ContainsCjk(name))
+            return name.Count(c => !char.IsWhiteSpace(c)) <= cjkChars && !ClauseEnds.Contains(name[^1]);
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length <= PlateWords && name.Length <= PlateLatinChars && words.All(w => char.IsUpper(w[0]) || char.IsDigit(w[0]));
+    }
 
     /// <summary>What a name may have besides letters and digits: spaces, apostrophes, hyphens, the dots between parts of a name.</summary>
     private const string NameMarks = " '’-‐・·＝";

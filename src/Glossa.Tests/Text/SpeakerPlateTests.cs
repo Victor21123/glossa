@@ -114,4 +114,101 @@ public class SpeakerPlateTests
         Assert.Equal("I will take the night train and go all the way to Tokyo and meet him there before the sun comes up again",
             TextBlocks.At(Page(first, middle, last), 400, 210)!.Text);
     }
+
+    [Fact]
+    public void A_plate_over_a_short_address_is_judged_by_the_whole_box()
+    {
+        // ja_octopathzero_01.jpg (Octopath Traveler 0): スティア is 64% of the address ユーシアさん under it, 33% of the box.
+        var name = Line("スティア", 834, 204, 124, 38);
+        var address = Line("ユーシアさん", 817, 255, 195, 42);
+        var speech = Line("ザ・麺作ってくれるかな？", 817, 298, 381, 45);
+        var page = Page(name, address, speech);
+
+        Assert.Equal("ユーシアさんザ・麺作ってくれるかな？", TextBlocks.At(page, 900, 320)!.Text);
+        Assert.Equal(["スティア", "ユーシアさんザ・麺作ってくれるかな？"], TextBlocks.Of(page).Select(b => b.Text));
+    }
+
+    [Fact]
+    public void A_plate_that_ends_with_a_colon_may_be_a_longer_name()
+    {
+        // zh_michangsheng_01.jpg (觅长生): "Ningzhou wandering cultivator Wei Zhufeng:" - 7 characters and a colon, a name.
+        var name = Line("宁州散修未逐风：", 589, 880, 254, 42);
+        var line = Line("(魏老，你有听说过这个什么仙师集会么？）", 604, 939, 605, 36);
+
+        Assert.Equal("(魏老，你有听说过这个什么仙师集会么？）", TextBlocks.At(Page(name, line), 900, 955)!.Text);
+    }
+
+    [Theory]
+    [InlineData("Jill: How the hell would I know", "know", "How the hell would I know")]
+    [InlineData("【Takeru】What are you doing here?", "doing", "What are you doing here?")]
+    [InlineData("Narrator - The door creaks open.", "door", "The door creaks open.")]
+    public void A_speaker_printed_at_the_start_of_the_line_is_left_out_of_the_card(string text, string word, string context)
+    {
+        // en_va11_01, en_muvluv_01, en_dos2_01: the name is in the text itself, before the speech.
+        var line = Line(text, 100, 100, text.Length * 14, 40);
+        var at = text.IndexOf(word, StringComparison.Ordinal);
+
+        var hit = new HitTester().Hit(Page(line), 100 + (at + 1) * 14, 120)!;
+
+        Assert.Equal(word, hit.Word);
+        Assert.Equal(context, hit.Context);
+        Assert.Equal(context.IndexOf(word, StringComparison.Ordinal), hit.ContextOffset);
+    }
+
+    [Fact]
+    public void A_japanese_speaker_before_the_quote_is_left_out_of_the_card()
+    {
+        // ja_flowers_01: ダリア「...」 - the name printed right before the opening quote.
+        var line = Line("ダリア「今考崎さんはお休み？」", 100, 100, 15 * 40, 40);
+
+        var hit = new HitTester().Hit(Page(line), 100 + 5.5 * 40, 120)!; // 考
+
+        Assert.Equal("「今考崎さんはお休み？」", hit.Context);
+    }
+
+    [Theory]
+    [InlineData("【Takeru][Just follow me, alright?」", "[Just follow me, alright?」")]  // en_muvluv_01: 】 and 「 read as ] and [
+    [InlineData("マインド・フレイヤー：隷属者よ。", "隷属者よ。")]                            // ja_bg3_01: a long name before a colon
+    [InlineData("【宇宙迷子モード】観察力に優れ、おすすめ", "【宇宙迷子モード】観察力に優れ、おすすめ")] // a mode in brackets, not a speaker
+    public void Speaker_labels_as_the_recognizer_reads_them(string text, string speech)
+    {
+        Assert.Equal(speech, text[HitTester.SpeakerLabel(text)..]);
+    }
+
+    [Fact]
+    public void A_lookup_on_the_speaker_keeps_the_label()
+    {
+        var line = Line("Jill: How the hell would I know", 100, 100, 31 * 14, 40);
+
+        var hit = new HitTester().Hit(Page(line), 100 + 2 * 14, 120)!;
+
+        Assert.Equal("Jill", hit.Word);
+        Assert.Equal("Jill: How the hell would I know", hit.Context);
+    }
+
+    [Theory]
+    [InlineData("他说「走吧，天快黑了」", 5)]   // "he said: let's go" - a clause before the quote, not a name
+    [InlineData("他问：你要去哪里？", 5)]       // "he asked: where are you going?"
+    public void Chinese_narration_before_a_quote_or_colon_is_kept(string text, int charIndex)
+    {
+        var line = Line(text, 100, 100, text.Length * 40, 40);
+
+        var hit = new HitTester().Hit(Page(line), 100 + (charIndex + 0.5) * 40, 120)!;
+
+        Assert.StartsWith(text[..2], hit.Context);
+    }
+
+    [Theory]
+    [InlineData("Well- I mean, sure.", "mean")]           // a stutter, not a speaker
+    [InlineData("and he said: run for it", "run")]        // lower-case: speech
+    [InlineData("18:51 Meet me at the gate", "gate")]     // a time, no letters
+    public void Speech_that_only_looks_like_a_label_is_kept_whole(string text, string word)
+    {
+        var line = Line(text, 100, 100, text.Length * 14, 40);
+        var at = text.IndexOf(word, StringComparison.Ordinal);
+
+        var hit = new HitTester().Hit(Page(line), 100 + (at + 1) * 14, 120)!;
+
+        Assert.Equal(text, hit.Context);
+    }
 }

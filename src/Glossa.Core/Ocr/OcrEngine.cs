@@ -449,6 +449,24 @@ public sealed class OcrEngine : IDisposable
     }
 
     /// <summary>
+    /// A piece in another font size than the row it sits on: its height and that of the group's longest piece differ more
+    /// than <see cref="FontJump"/> times, and the smaller of the two is text (3+ characters), not a mark the detector boxed
+    /// apart (…, a lone comma). A speaker's plate in big letters on the row of the dialogue is not part of the line
+    /// (zh_huohuaxia_01: 乞丐 at 73 px beside 毕竟这些... at 39, 45 px apart - the card read "乞丐毕竟..."). One font's boxes
+    /// differ by its letters' shapes only up to ~1.35 (Latin 34 px without descenders, 45 with).
+    /// </summary>
+    private static bool OtherFont(List<OcrLine> group, OcrLine piece)
+    {
+        var main = group.MaxBy(g => CharCount(g.Text))!;
+        var (small, big) = main.Box.Height < piece.Box.Height ? (main, piece) : (piece, main);
+        return big.Box.Height > small.Box.Height * FontJump && CharCount(small.Text) >= 3;
+    }
+
+    private const double FontJump = 1.6;
+
+    private static int CharCount(string text) => text.Count(c => !char.IsWhiteSpace(c));
+
+    /// <summary>
     /// The detector sometimes cuts one visual line into pieces (wide letter gaps, CJK punctuation).
     /// Pieces that share a baseline and sit close together are joined back, left to right.
     /// </summary>
@@ -470,7 +488,7 @@ public sealed class OcrEngine : IDisposable
                 {
                     var c = pending[i];
                     if (c.Vertical || group[0].Vertical) continue; // columns are not a row: they never merge here
-                    if (SameRow(box, c.Box))
+                    if (SameRow(box, c.Box) && !OtherFont(group, c))
                     {
                         group.Add(c);
                         pending.RemoveAt(i);

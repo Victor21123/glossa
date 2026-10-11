@@ -37,6 +37,27 @@ public class FragmentMergeTests
     }
 
     [Fact]
+    public void A_name_plate_in_big_letters_beside_the_line_stays_apart()
+    {
+        // zh_huohuaxia_01.jpg: the plate 乞丐 at 73 px sits on the row of the dialogue at 39 px, 45 px to its left; joined,
+        // the card read "乞丐毕竟..." and took the name for part of the line.
+        var merged = OcrEngine.MergeFragments([
+            Piece("乞丐", 429, 848, 122, 73),
+            Piece("毕竟这些下作伎俩，你玩得比乞丐我还溜啊", 596, 870, 533, 39)]);
+
+        Assert.Equal(["乞丐", "毕竟这些下作伎俩，你玩得比乞丐我还溜啊"], merged.OrderBy(l => l.Box.Left).Select(l => l.Text));
+    }
+
+    [Fact]
+    public void A_small_mark_beside_a_line_still_joins()
+    {
+        // One small character the detector boxed apart is not text of another size.
+        var merged = OcrEngine.MergeFragments([Piece("これでいい", 100, 100, 250, 40), Piece("…", 352, 115, 20, 12)]);
+
+        Assert.Equal("これでいい…", Assert.Single(merged).Text);
+    }
+
+    [Fact]
     public void Lines_one_under_another_never_join()
     {
         var merged = OcrEngine.MergeFragments([Piece("File", 100, 100, 60), Piece("Edit", 100, 134, 60)]);
