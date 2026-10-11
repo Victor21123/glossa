@@ -32,7 +32,8 @@ public static class EyesPolicy
     /// </summary>
     public static IReadOnlyList<string> Placement(string device, string mmproj, bool lowPriority)
     {
-        List<string> args = ["--mmproj", mmproj, "--cache-ram", "0"];
+        // No "--cache-ram 0" here: it is one of the common options now (LlamaServerHost), for every model.
+        List<string> args = ["--mmproj", mmproj];
         args.AddRange(device == "gpu" ? ["-ngl", "99"] : ["-ngl", "0", "--no-mmproj-offload", "--no-op-offload", "--device", "none"]);
         if (lowPriority) args.AddRange(["--prio", "-1"]);
         return args;

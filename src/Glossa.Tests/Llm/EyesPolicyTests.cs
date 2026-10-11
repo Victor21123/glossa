@@ -8,14 +8,14 @@ public class EyesPolicyTests
     public void On_the_processor_the_video_card_is_left_alone()
     {
         var args = EyesPolicy.Placement("cpu", "m.gguf", lowPriority: false);
-        Assert.Equal(["--mmproj", "m.gguf", "--cache-ram", "0", "-ngl", "0", "--no-mmproj-offload", "--no-op-offload", "--device", "none"], args);
+        Assert.Equal(["--mmproj", "m.gguf", "-ngl", "0", "--no-mmproj-offload", "--no-op-offload", "--device", "none"], args);
     }
 
     [Fact]
     public void On_the_video_card_everything_goes_there()
     {
         var args = EyesPolicy.Placement("gpu", "m.gguf", lowPriority: false);
-        Assert.Equal(["--mmproj", "m.gguf", "--cache-ram", "0", "-ngl", "99"], args);
+        Assert.Equal(["--mmproj", "m.gguf", "-ngl", "99"], args);
     }
 
     [Fact]

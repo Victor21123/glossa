@@ -102,6 +102,10 @@ public sealed class LlamaServerHost : IDisposable
                 // Read the weights instead of mapping the file: the mapped 13 GB stayed in llama-server's memory although
                 // they sit on the GPU (selftest 2026-09-29: 14.6 GB → 2.8 GB of RAM, same speed, faster reload).
                 "--load-mode", "none", "--poll", "0",
+                // No prompt cache in RAM: by default llama-server keeps up to 8 GB of past prompts beside the model and
+                // grows with every request until memory runs out; the one slot reuses its own prompt anyway (selftest
+                // 2026-10-11, gemma12b, 39 cards: 2.3 -> 3.9 GB with it, 2.2 GB flat without, the card no slower - 5.3 s).
+                "--cache-ram", "0",
                 "--host", "127.0.0.1", "--port", port.ToString(), "--no-webui",
             }) psi.ArgumentList.Add(a);
             foreach (var a in args) psi.ArgumentList.Add(a);
