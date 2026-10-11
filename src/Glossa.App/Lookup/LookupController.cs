@@ -706,7 +706,7 @@ public sealed class LookupController(
             : Task.CompletedTask;
 
         var request = new CardRequest(hit, lang, target, title, seed, plan.Hint, WithContextTranslation: !dedicatedTranslator,
-            WithPicture: s.MeaningPictures);
+            WithPicture: s.MeaningPictures, Names: words.Names(hit.Context, lang, target));
         long? tFirst = null;
         // The card is repainted at most every 60 ms while the model streams; the first translation shows at once.
         long lastPaint = -1000;
@@ -1167,7 +1167,7 @@ public sealed class LookupController(
         var clients = await ai.GetAsync(ct, gameAi == "lowvram" ? "lowvram" : null);
         if (clients.Translator is not { } llm) throw new LlmException("ИИ выключен: режим \"Выключен\" или мало видеопамяти.");
         var result = "";
-        await foreach (var sofar in _translator.StreamAsync(llm, text, lang, target, ct))
+        await foreach (var sofar in _translator.StreamAsync(llm, text, lang, target, ct, words.Names(text, lang, target)))
         {
             result = sofar.Trim();
             shown?.Invoke(result);
@@ -1210,7 +1210,7 @@ public sealed class LookupController(
 
     private async Task TranslateAsync(ILlmClient llm, string text, string source, string target, CancellationToken ct)
     {
-        await foreach (var sofar in _translator.StreamAsync(llm, text, source, target, ct))
+        await foreach (var sofar in _translator.StreamAsync(llm, text, source, target, ct, words.Names(text, source, target)))
             vm.ContextTranslation = sofar.Trim();
     }
 
@@ -1238,7 +1238,7 @@ public sealed class LookupController(
         var clients = await ai.GetAsync(ct);
         if (clients.Dictionary is null) return id;
         var request = new CardRequest(hit, plan.Language, plan.Target, input.Game, plan.Seed, plan.Hint, WithContextTranslation: sentence is not null,
-            WithPicture: s.MeaningPictures);
+            WithPicture: s.MeaningPictures, Names: words.Names(context, plan.Language, plan.Target));
         var card = plan.Seed;
         await foreach (var c in _cards.StreamAsync(clients.Dictionary, request, ct)) card = c;
         if (card.Error is not null) log.Warn($"add '{word}': {card.Error}");

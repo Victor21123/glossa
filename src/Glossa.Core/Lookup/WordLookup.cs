@@ -49,6 +49,10 @@ public sealed class WordLookup(
     public ITermMatcher Matcher(string preferredCjk) =>
         new CjkMatcher(japanese(), chinese(), preferredCjk, JapaneseHeadword, ChineseExists);
 
+    /// <summary>What the dictionary finds about names in a Japanese text (<see cref="NameRules.Note"/>); null when it cannot check.</summary>
+    public NameNote? Names(string text, string language, string target) =>
+        language == "ja" && japanese() is { } ja ? NameRules.Note(text, ja.Tokenize(text), target) : null;
+
     /// <param name="language">The user's choice for a word typed in by hand; null detects it from the text.</param>
     public LookupPlan Plan(WordHit hit, string preferredCjk, string nativeLanguage, DictionarySettings ds, string? language = null)
     {
