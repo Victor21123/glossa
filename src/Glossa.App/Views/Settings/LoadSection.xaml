@@ -58,6 +58,7 @@
                                 <ComboBoxItem Content="через 3 минуты"><ComboBoxItem.Tag><sys:Int32>3</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="через 5 минут"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="через 10 минут"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                                <ComboBoxItem Content="через 15 минут"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="как вне игр"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                             </ComboBox>
                             <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" Text="{Binding GameIdleNote}" />

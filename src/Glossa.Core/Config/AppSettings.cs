@@ -15,6 +15,23 @@ public sealed class AppSettings
     /// </summary>
     public bool SetupDone { get; set; } = true;
 
+    /// <summary>
+    /// Which changes of the defaults this file has taken (<see cref="CurrentSettingsVersion"/>). A file without the key
+    /// is from before them (0): <see cref="Upgrade"/> brings it up to date, keeping every value the user chose.
+    /// </summary>
+    public int SettingsVersion { get; set; }
+
+    public const int CurrentSettingsVersion = 1;
+
+    /// <summary>The new defaults for a file from an older Glossa; a value that differs from the old default is the user's and stays.</summary>
+    public void Upgrade()
+    {
+        // 1 (2026-10-11, the user: "Делаем Б"): in a game the model left after 3 minutes without lookups, and the next card
+        // waited for it to load again; now 15. A 3 in an old file is the old default, not a choice.
+        if (SettingsVersion < 1 && Performance.GameIdleUnloadMinutes == 3) Performance.GameIdleUnloadMinutes = 15;
+        SettingsVersion = CurrentSettingsVersion;
+    }
+
     /// <summary>Hotkey for a lookup, e.g. "Alt+Q".</summary>
     public string Hotkey { get; set; } = "Alt+Q";
 
@@ -194,8 +211,12 @@ public sealed class PerformanceSettings
     /// <summary>Watch free video memory while a model is loaded and unload it when a game needs the room.</summary>
     public bool YieldVram { get; set; } = true;
 
-    /// <summary>Minutes without lookups before unloading while the game of the last lookup is in front; 0 — as outside games.</summary>
-    public int GameIdleUnloadMinutes { get; set; } = 3;
+    /// <summary>
+    /// Minutes without lookups before unloading while the game of the last lookup is in front; 0 — as outside games. 15
+    /// since 2026-10-11 (was 3: the next card waited for the model after every pause; a game short of video memory still
+    /// gets it back at once through <see cref="YieldVram"/>).
+    /// </summary>
+    public int GameIdleUnloadMinutes { get; set; } = 15;
 
     /// <summary>Dictionaries first; the AI card only on Tab (at once when the dictionaries have nothing).</summary>
     public bool AiOnDemand { get; set; }
@@ -600,6 +621,7 @@ public sealed class SettingsStore(string path)
             {
                 loaded.LocalAi.Normalize();
                 loaded.Eyes.Normalize();
+                loaded.Upgrade();
                 loaded.Updates ??= new UpdateSettings();
                 if (loaded.TranslateMode is not ("screen" or "live")) loaded.TranslateMode = "zone";
                 return loaded;
@@ -609,10 +631,10 @@ public sealed class SettingsStore(string path)
         {
             // A broken file must not stop the app; keep a copy for the user and start from defaults (set up: the user was here).
             File.Copy(Path, Path + ".broken", overwrite: true);
-            return new AppSettings();
+            return new AppSettings { SettingsVersion = AppSettings.CurrentSettingsVersion };
         }
         // No file yet: a fresh install, the first-run wizard comes.
-        return new AppSettings { SetupDone = File.Exists(Path) };
+        return new AppSettings { SetupDone = File.Exists(Path), SettingsVersion = AppSettings.CurrentSettingsVersion };
     }
 
     public void Save(AppSettings settings)
