@@ -6,7 +6,8 @@ namespace Glossa.Core.Ocr;
 /// The piece of screen a lookup recognizes around the cursor, and when it has to be taller: horizontal text is read in a
 /// wide, low window (<see cref="Around"/>), but a column of vertical text is long, and a window that cuts it reads half
 /// of it. When a column near the cursor reaches the window's top or bottom, the lookup reads once more in a window as tall
-/// as the screen (<see cref="Taller"/>) - one more recognition, only for vertical text near the edge.
+/// as the screen (<see cref="Taller"/>) - one more recognition, only for vertical text near the edge. A long horizontal line
+/// that runs past the window's side is read once more in the window moved over it (<see cref="Sideways"/>).
 /// </summary>
 public static class LookupRegion
 {
@@ -80,6 +81,57 @@ public static class LookupRegion
         return new OcrPage([.. rows, .. others, .. allColumns], region, first.Elapsed + taller.Elapsed)
         {
             Timings = first.Timings is { } a && taller.Timings is { } b ? a + b : first.Timings ?? taller.Timings,
+        };
+    }
+
+    /// <summary>A horizontal line this many of its own heights above or below the cursor is in the cursor's paragraph.</summary>
+    private const double NearRows = 3;
+
+    /// <summary>Room kept before the paragraph's first letter (or after its last) in the moved window.</summary>
+    private const double SideMargin = 24;
+
+    /// <summary>
+    /// The window moved sideways to take in whole the lines near the cursor that the first one cuts at its left or right
+    /// side, or null. A dialogue line runs 1400 px and more, and the window reaches <see cref="HalfWidth"/> each way: with
+    /// the cursor on its first words the window ended before the line did, and the card read "...任せられ" without "るのは"
+    /// - the meaning turned round (corpus, 2026-10-12: 2 of 27 frames; a player's frame lost 【ウ of 【ウルミ】). The moved
+    /// window has the first one's size, not the screen's width: the detector shrinks a longer side to 960 px, and a 3440 px
+    /// strip would make the letters too small. Null when no line near the cursor is cut, when the screen ends there, or when
+    /// the lines are cut at both sides (longer than a window).
+    /// </summary>
+    /// <param name="x">The cursor, kept inside the moved window.</param>
+    public static PixelRect? Sideways(OcrPage page, PixelRect roi, PixelRect frame, double x, double y)
+    {
+        var left = Math.Max(roi.Left, frame.Left);
+        var right = Math.Min(roi.Right, frame.Right);
+        var near = page.Lines.Where(l => !l.Vertical && Math.Abs(l.Box.CenterY - y) <= NearRows * Math.Max(1, l.Box.Height)).ToList();
+        // A window that cuts between two glyphs leaves the box a gap short of the edge (、 ended at 1191, 祖 began at 1208,
+        // the edge at 1200): up to half the line's height. A whole glyph's height also caught lines that end there by
+        // themselves (60 px short, sample 2026-10-12) and read them again for nothing.
+        var cutLeft = left > frame.Left + 0.5 && near.Any(l => l.Box.Left <= left + Math.Max(EdgeSlack, 0.5 * l.Box.Height));
+        var cutRight = right < frame.Right - 0.5 && near.Any(l => l.Box.Right >= right - Math.Max(EdgeSlack, 0.5 * l.Box.Height));
+        if (cutLeft == cutRight) return null;
+
+        var width = Math.Min(2.0 * HalfWidth, frame.Width);
+        var newLeft = cutRight
+            ? Math.Min(near.Min(l => l.Box.Left), x) - SideMargin
+            : Math.Max(near.Max(l => l.Box.Right), x) + SideMargin - width;
+        newLeft = Math.Clamp(newLeft, frame.Left, frame.Right - width);
+        // No more of the cut side in reach: the window cannot move that way.
+        if (cutRight ? newLeft + width <= right + EdgeSlack : newLeft >= left - EdgeSlack) return null;
+        return new PixelRect(newLeft, roi.Top, newLeft + width, roi.Bottom);
+    }
+
+    /// <summary>
+    /// The first page of a lookup together with the moved one (<see cref="Sideways"/>): every line of the moved page, and the
+    /// first page's lines beyond it. A first-page line that a moved-page line lies over is its cut copy, dropped.
+    /// </summary>
+    public static OcrPage MergeRows(OcrPage first, OcrPage moved)
+    {
+        var kept = first.Lines.Where(l => !moved.Lines.Any(m => Overlap(m.Box, l.Box))).ToList();
+        return new OcrPage([.. moved.Lines, .. kept], first.Region.Union(moved.Region), first.Elapsed + moved.Elapsed)
+        {
+            Timings = first.Timings is { } a && moved.Timings is { } b ? a + b : first.Timings ?? moved.Timings,
         };
     }
 

@@ -200,15 +200,22 @@ public static class OcrEval
     }
 
     /// <summary>
-    /// The lookup's recognition at a point of a frame, as the app makes it: the window around the point, and once more in the
-    /// tall window when a column of vertical text reaches its top or bottom (<see cref="LookupRegion"/>). With
-    /// GLOSSA_NO_TALLER=1 the window grows never (to show what growth adds).
+    /// The lookup's recognition at a point of a frame, as the app makes it: the window around the point, once more in the
+    /// window moved sideways when a line near the point runs past its side, or in the tall window when a column of vertical
+    /// text reaches its top or bottom (<see cref="LookupRegion"/>). With GLOSSA_NO_TALLER=1 the window never moves or grows
+    /// (to show what that adds).
     /// </summary>
     internal static async Task<OcrPage> RecognizeAround(OcrEngine ocr, SKBitmap frame, double x, double y, OcrModelFamily family, string? language = null, bool quiet = false)
     {
         var bounds = new PixelRect(0, 0, frame.Width, frame.Height);
         // GLOSSA_OCR_REGION: another width of the window (1800 by default).
         var (page, region) = await ReadRegion(ocr, frame, LookupRegion.Around(x, y, Knobs.Current.RegionWidth / 2 ?? LookupRegion.HalfWidth), family, language);
+        if (Environment.GetEnvironmentVariable("GLOSSA_NO_TALLER") != "1" && LookupRegion.Sideways(page, region, bounds, x, y) is { } side)
+        {
+            var (moved, _) = await ReadRegion(ocr, frame, side, family, language);
+            if (!quiet) Console.WriteLine($"-- a line runs past the side of the region: read again, {page.Elapsed.TotalMilliseconds:F0} + {moved.Elapsed.TotalMilliseconds:F0} ms");
+            return LookupRegion.MergeRows(page, moved);
+        }
         if (family != OcrModelFamily.CjkLatin || Environment.GetEnvironmentVariable("GLOSSA_NO_TALLER") == "1"
             || !LookupRegion.NeedsTaller(page, region, bounds, x)) return page;
         var (again, _) = await ReadRegion(ocr, frame, LookupRegion.Taller(x, y, bounds), family, language);

@@ -361,6 +361,16 @@ public sealed class LookupController(
     {
         var crop = frame.Crop(LookupRegion.Around(x, y));
         var page = await ocr.RecognizeAsync(crop.Bgra, crop.Width, crop.Height, crop.Stride, crop.Region, family, ct, frame.Width, language);
+        // A long line near the cursor cut at the window's side is read once more in the window moved over it.
+        if (LookupRegion.Sideways(page, crop.Region, frame.Bounds, x, y) is { } side)
+        {
+            ct.ThrowIfCancellationRequested();
+            var moved = frame.Crop(side);
+            var whole = await ocr.RecognizeAsync(moved.Bgra, moved.Width, moved.Height, moved.Stride, moved.Region, family, ct, frame.Width, language);
+            log.Info($"lookup: a line runs past the side of the region, read again in {moved.Region} " +
+                     $"({page.Elapsed.TotalMilliseconds:F0} + {whole.Elapsed.TotalMilliseconds:F0} ms)");
+            return (LookupRegion.MergeRows(page, whole), moved);
+        }
         if (family != OcrModelFamily.CjkLatin || !LookupRegion.NeedsTaller(page, crop.Region, frame.Bounds, x)) return (page, crop);
 
         ct.ThrowIfCancellationRequested();

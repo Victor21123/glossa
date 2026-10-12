@@ -155,6 +155,19 @@ public class HitTesterTests
     }
 
     [Fact]
+    public void A_full_line_over_a_shorter_taller_one_is_not_furigana()
+    {
+        // A player's frame (2026-10-12): a pattern beside the short second line made its box 74 px high, and the first line
+        // (44 px, 1435 px wide) passed the height test of ruby and was dropped - the lookup on it read the second line.
+        var first = CjkLine("ウルミは私の身体がどうなろうとここから脱出し祖国に帰り国", 0, height: 44);
+        var second = CjkLine("を民を守ってみせます", 45, height: 74);
+
+        var hit = new HitTester().Hit(Page(first, second), 900, 22)!;
+
+        Assert.Equal(first.Text, hit.Line);
+    }
+
+    [Fact]
     public void A_corrected_word_is_spelled_so_in_its_sentence_and_line()
     {
         var misread = new WordHit("Wching", default, "Wching you. Wching them.", "I kept... Wching you. Wching them.", 10, Script.Latin, 0.4f);

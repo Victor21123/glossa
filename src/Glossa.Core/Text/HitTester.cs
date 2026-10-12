@@ -117,11 +117,17 @@ public sealed class HitTester
             .ToList();
     }
 
+    /// <summary>
+    /// Ruby of a row: much lower than most rows, kana, right above a row - and within that row's width, as ruby stands over
+    /// its kanji. A dialogue line 1435 px wide over a short second line that a pattern beside it made taller (74 px against
+    /// 44) passed the height test and was dropped as ruby, and the lookup on it read the second line (2026-10-12).
+    /// </summary>
     private static bool IsRubyRow(OcrLine l, List<OcrLine> rows, double median) =>
         l.Box.Height < median * 0.6 && Scripts.Dominant(l.Text) == Script.Kana
         && rows.Any(o => o != l && o.Box.Top >= l.Box.Bottom - 2
                          && o.Box.Top - l.Box.Bottom < median * 0.5
-                         && Overlaps(o.Box, l.Box));
+                         && Overlaps(o.Box, l.Box)
+                         && l.Box.Left >= o.Box.Left - l.Box.Height && l.Box.Right <= o.Box.Right + l.Box.Height);
 
     /// <summary>
     /// Ruby of a column: a column of kana only, much narrower than the column of kanji it stands right next to (to its
