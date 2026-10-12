@@ -60,7 +60,11 @@ public static class JapaneseText
             if (chars[i] != '一' || Scripts.Of(chars[i - 1]) != Script.Kana) continue;
             var next = i + 1 < chars.Length ? chars[i + 1] : ' ';
             var katakanaWord = Katakana(chars[i - 1]) && (Katakana(next) || Scripts.Of(next) is not (Script.Kana or Script.Han));
-            if (!katakanaWord && (exists is null || !exists(KanaRunBefore(chars, i) + "ー"))) continue;
+            // A drawn-out sound before a pause: もー、 なー？ あーっ. The number after hiragana takes a counter or a kanji
+            // (もう一つ, 一人), and "も一、" read as もう "И ещё" (corpus, 2026-10-12).
+            // The end of a line is no pause here: "その一" there is a heading's "number one".
+            var drawnOut = !Katakana(chars[i - 1]) && Pauses.Contains(next);
+            if (!katakanaWord && !drawnOut && (exists is null || !exists(KanaRunBefore(chars, i) + "ー"))) continue;
             chars[i] = 'ー';
             changed = true;
         }
@@ -68,6 +72,9 @@ public static class JapaneseText
     }
 
     private static bool Katakana(char c) => c is >= 'ァ' and <= 'ヺ' or 'ー' or >= 'ｦ' and <= 'ﾟ';
+
+    /// <summary>What may follow a drawn-out sound: punctuation, a closing quote, a small っ.</summary>
+    private const string Pauses = "、。，．,.！？!?…‥」』）)～〜っッ";
 
     /// <summary>Every line of a page, the words inside it split the same way (one character keeps one box).</summary>
     public static OcrPage Normalize(OcrPage page, Func<string, bool>? exists = null)

@@ -34,6 +34,10 @@ public class JapaneseTextTests
     [InlineData("ただ一つの", "ただ一つの")]
     [InlineData("その一", "その一")]
     [InlineData("一番", "一番")]
+    [InlineData("も一、すぐに行くのは", "もー、すぐに行くのは")] // a drawn-out sound before a pause (it read as "И ещё")
+    [InlineData("な一？」", "なー？」")]
+    [InlineData("あ一っ", "あーっ")]
+    [InlineData("もう一人、", "もう一人、")]                // the number takes a counter
     public void Kanji_one_is_the_long_vowel_mark_only_inside_a_katakana_word(string read, string want) =>
         Assert.Equal(want, JapaneseText.Normalize(read));
 
