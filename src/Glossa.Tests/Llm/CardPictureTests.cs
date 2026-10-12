@@ -76,8 +76,11 @@ public class CardPictureTests
         - "definition_en": one short plain sentence in English.
         - "definition_ru": the same definition in Russian (Cyrillic script; never Chinese, Japanese or English).
         - "part_of_speech_ru": the word class as a short Russian label.
-        - "register": how the word is used HERE — neutral, informal, slang, rude, vulgar or sexual ("cock" about a
-          rooster is neutral; about a penis it is sexual; "fuck yeah" is vulgar).
+        - "register": how the word is used HERE. neutral: a plain word (most words, even in rough lines); informal:
+          casual everyday speech that offends no one (gonna, 搞定); slang: words of a group or subculture (noob, 内卷,
+          ダサい); rude: an insult, contempt, or a scornful way to address or call someone (you idiot, scum, 废物, 混蛋,
+          貴様, てめえ) - even when the word itself is ordinary; vulgar: swearing and obscene words (fuck, 卧槽);
+          sexual: about sex or sexual body parts ("cock" about a rooster is neutral, about a penis it is sexual).
         - "usage_ru": in Russian, what the word expresses in this TEXT in a few words (joy, anger, an insult,
           flirting, a sexual act, a meme…).
         - "level": CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.

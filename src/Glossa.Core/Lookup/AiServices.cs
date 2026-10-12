@@ -102,6 +102,10 @@ public sealed class CardService
             "\n- DICTIONARY SENSES are meanings from a real dictionary. The TEXT decides the sense: when one of"
             + "\n  them is the sense used in TEXT, take it; when none fits (slang, a pun, a name, a joke), ignore them."
             + "\n  Dictionaries lack most slang and swearing: never soften a word to match a dictionary sense.";
+        // Every register label is defined: with examples only for sexual and vulgar, 12B never said "rude" - 你這傢伙, 小子
+        // and 刁民 came out "informal" or "neutral". Test set of 44 words from the corpus, 2026-10-12: rude 0 -> 8 of 14,
+        // an accepted label 56 -> 60 of 66, neutral controls 20 -> 22 of 22. Defining "rude" alone made casual words
+        // neutral (49 of 66): the whole scale is needed. Examples are not from the test set.
         return $"""
             You are a precise learner's dictionary for video-game text. You get a WORD and the TEXT it appears in.
             Describe the word exactly in the sense it has in that text.
@@ -109,8 +113,11 @@ public sealed class CardService
             - "{k.Translation}": the {target}{script} equivalent of the word in this sense, 1-4 words, never the word itself.{contextRule}
             - "{k.Definition}": one short plain sentence in {definition}.{definitionRule}
             - "{k.PartOfSpeech}": the word class as a short {target} label.
-            - "register": how the word is used HERE — neutral, informal, slang, rude, vulgar or sexual ("cock" about a
-              rooster is neutral; about a penis it is sexual; "fuck yeah" is vulgar).
+            - "register": how the word is used HERE. neutral: a plain word (most words, even in rough lines); informal:
+              casual everyday speech that offends no one (gonna, 搞定); slang: words of a group or subculture (noob, 内卷,
+              ダサい); rude: an insult, contempt, or a scornful way to address or call someone (you idiot, scum, 废物, 混蛋,
+              貴様, てめえ) - even when the word itself is ordinary; vulgar: swearing and obscene words (fuck, 卧槽);
+              sexual: about sex or sexual body parts ("cock" about a rooster is neutral, about a penis it is sexual).
             - "{k.Usage}": in {target}, what the word expresses in this TEXT in a few words (joy, anger, an insult,
               flirting, a sexual act, a meme…).
             - "level": CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.
