@@ -51,6 +51,44 @@ public class JapaneseTextTests
         Assert.Equal("もう一つ", JapaneseText.Normalize("もう一つ", Dictionary));
     }
 
+    private static bool Katakana(string w) => w is "ターン" or "ポイント" or "リメイク" or "ユーザー";
+
+    [Theory]
+    // HaziOtome 1.5, read by the tester's Glossa (B-50): its pixel katakana タ, ロ, コ came out as 9, 0, 3.
+    [InlineData("無事：29ーン目の施術が終えられましたね。", "無事：2ターン目の施術が終えられましたね。")]
+    [InlineData("こちらの愛撫、ピンクロー9ー 瞳を獲得しますか？", "こちらの愛撫、ピンクローター 瞳を獲得しますか？")]
+    [InlineData("↓ 390ウ ↓", "↓ コタロウ ↓")]
+    [InlineData("ビンク0ー9ー", "ビンクローター")]          // the same word on a button
+    [InlineData("ピンクロ9一", "ピンクロター")]             // the 一 after a katakana made from a digit is the mark too
+    public void Digits_read_for_pixel_katakana_are_put_back(string read, string want) =>
+        Assert.Equal(want, JapaneseText.Normalize(read, Katakana));
+
+    [Theory]
+    [InlineData("スキルポイントを300ポイント消費します。")] // a number before a katakana word
+    [InlineData("施術は5ターンまで行えます。")]
+    [InlineData("9ターン目")]
+    [InlineData("リンゴを3コください")]                      // a number with its counter
+    [InlineData("2ヶ月ぶり")]
+    [InlineData("MP3プレーヤー")]                             // part of a Latin name
+    [InlineData("3ー5")]                                      // a dash read as ー between numbers
+    [InlineData("3一つ")]
+    [InlineData("ファイナルファンタジー3リメイク")]
+    [InlineData("レベル30まで")]
+    public void Numbers_keep_their_digits(string text) =>
+        Assert.Equal(text, JapaneseText.Normalize(text, Katakana));
+
+    [Fact]
+    public void A_digit_without_a_twin_keeps_the_rest_unless_they_make_a_word()
+    {
+        static bool NoTurn(string w) => w is "ポイント";
+        Assert.Equal("29ーン", JapaneseText.Normalize("29ーン", NoTurn));
+        Assert.Equal("2ターン", JapaneseText.Normalize("29ーン", Katakana));
+    }
+
+    [Fact]
+    public void Digits_stay_without_a_dictionary() =>
+        Assert.Equal("390ウ", JapaneseText.Normalize("390ウ"));
+
     [Fact]
     public void Page_keeps_one_box_per_character()
     {

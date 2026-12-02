@@ -151,7 +151,8 @@ public sealed class LiveTranslator(
 
                 var language = context.Choices?.Language ?? s.ScreenLanguage;
                 var family = language == "ru" ? OcrModelFamily.Cyrillic : OcrModelFamily.CjkLatin;
-                var page = await ocr.RecognizeAsync(crop.Bgra, crop.Width, crop.Height, crop.Stride, crop.Region, family, ct, frame.Width, language);
+                var page = controller.Normalize(
+                    await ocr.RecognizeAsync(crop.Bgra, crop.Width, crop.Height, crop.Stride, crop.Region, family, ct, frame.Width, language), language);
                 var forced = language is "en" or "ja" or "zh" ? language : null;
                 string Lang(TextBlock b) => forced ?? Languages.DetectText(b.Text, cjk);
                 if (watcher.NewLine(TextBlocks.Of(page), b => Languages.TargetFor(Lang(b), s.NativeLanguage)) is not { } line) continue;

@@ -35,7 +35,8 @@ public static class JapaneseText
     /// A line of Japanese with old forms made modern, compatibility kanji made plain (NFC keeps the length for them)
     /// and the kanji 一 read for the long vowel mark ー put right. Between katakana, or after katakana at the end of a
     /// word, 一 is the mark ("パ一ティ", "スーパ一"); anywhere else it is the number ("もう一つ", "カード一枚", "ケーキ一つ")
-    /// unless the kana word with ー is in <paramref name="exists"/> ("ユーザー名", "すごーい").
+    /// unless the kana word with ー is in <paramref name="exists"/> ("ユーザー名", "すごーい"). With the dictionary, digits a
+    /// pixel font's katakana is read as are put back too ("29ーン目" -> 2ターン目, see <see cref="KatakanaFromDigits"/>).
     /// </summary>
     public static string Normalize(string text, Func<string, bool>? exists = null)
     {
@@ -55,6 +56,19 @@ public static class JapaneseText
                 changed = true;
             }
         }
+        changed |= LongVowelMarks(chars, exists);
+        if (exists is not null && KatakanaFromDigits(chars, exists))
+        {
+            // A katakana put right from a digit may stand before a 一 the first pass did not take for the mark (ロ9一).
+            LongVowelMarks(chars, exists);
+            changed = true;
+        }
+        return changed ? new string(chars) : text;
+    }
+
+    private static bool LongVowelMarks(char[] chars, Func<string, bool>? exists)
+    {
+        var changed = false;
         for (var i = 1; i < chars.Length; i++)
         {
             if (chars[i] != '一' || Scripts.Of(chars[i - 1]) != Script.Kana) continue;
@@ -68,7 +82,62 @@ public static class JapaneseText
             chars[i] = 'ー';
             changed = true;
         }
-        return changed ? new string(chars) : text;
+        return changed;
+    }
+
+    /// <summary>
+    /// Katakana that a blocky pixel font gets read as digits (HaziOtome 1.5, B-50, 2026-12-03): タ as 9, ロ as 0, コ as 3 -
+    /// "29ーン目" for 2ターン目, "ピンクロー9ー" for ピンクローター, "390ウ" for コタロウ. Only these three, as seen; others
+    /// wait for a frame that shows them.
+    /// </summary>
+    private static char? KanaTwin(char c) => c switch
+    {
+        '9' or '９' => 'タ',
+        '0' or '０' => 'ロ',
+        '3' or '３' => 'コ',
+        _ => null,
+    };
+
+    private static bool Digit(char c) => c is >= '0' and <= '9' or >= '０' and <= '９';
+
+    /// <summary>A number's own katakana counter right after it: 3コ, 2ヶ月, 5カ所.</summary>
+    private const string Counters = "コケカヶヵ";
+
+    /// <summary>
+    /// Digits right before katakana that are no number: the katakana after them is no word ("ウ", "ーン", "ー"), and
+    /// the digits read as their katakana twins make the word whole. A number keeps its digits before a katakana word
+    /// (300ポイント, 5ターン), its counter (3コ) and after a Latin name (MP3プレーヤー). When a digit without a twin stays in
+    /// front (the 2 of "29ーン"), the twins are taken only if they make a dictionary word with the katakana after them
+    /// (ターン). A lone ー after the digits is the mark only inside a katakana word (ロー9ー), else a dash read as ー (3ー5).
+    /// </summary>
+    private static bool KatakanaFromDigits(char[] chars, Func<string, bool> exists)
+    {
+        var changed = false;
+        for (var start = 0; start < chars.Length; start++)
+        {
+            if (!Digit(chars[start]) || start > 0 && Digit(chars[start - 1])) continue;
+            var end = start;
+            while (end < chars.Length && Digit(chars[end])) end++;
+            var tailEnd = end;
+            // 一 here is the mark read as the kanji, as the first pass would take it once the digits are katakana (ロ9一).
+            while (tailEnd < chars.Length && (Katakana(chars[tailEnd]) || chars[tailEnd] == '一')) tailEnd++;
+            if (tailEnd == end) continue;
+            var before = start > 0 ? chars[start - 1] : ' ';
+            if (Scripts.Of(before) == Script.Latin) continue;
+            var tail = new string(chars, end, tailEnd - end).Replace('一', 'ー');
+            if (tail.All(c => c == 'ー') && !Katakana(before)) continue;
+            if (tail.Length == 1 && Counters.Contains(tail[0]) || tail[0] is 'ヶ' or 'ヵ') continue;
+            if (tail.Length >= 2 && exists(tail)) continue;
+
+            var from = end;
+            while (from > start && KanaTwin(chars[from - 1]) is not null) from--;
+            if (from == end) continue;
+            var twins = new string([.. chars[from..end].Select(c => KanaTwin(c)!.Value)]);
+            if (from > start && !exists(twins + tail)) continue;
+            twins.CopyTo(0, chars, from, twins.Length);
+            changed = true;
+        }
+        return changed;
     }
 
     private static bool Katakana(char c) => c is >= 'ァ' and <= 'ヺ' or 'ー' or >= 'ｦ' and <= 'ﾟ';

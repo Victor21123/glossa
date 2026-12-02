@@ -304,8 +304,7 @@ public sealed class LookupSessions
             Game = game, Context = context, Cjk = cjk, Still = still, Pad = pad, Paused = paused, Translating = translating, Zone = zone,
             // The whole still is recognized once (about as long as the region around a cursor); every word on it is then at hand.
             // «Зона» recognizes only what is drawn around, at full size.
-            Page = zone ? null
-                : _ocr.RecognizeAsync(still.Bgra, still.Width, still.Height, still.Stride, still.Bounds, family, CancellationToken.None, language: context.Choices?.Language ?? _settings().ScreenLanguage),
+            Page = zone ? null : ReadStillAsync(still, family, context.Choices?.Language ?? _settings().ScreenLanguage),
         };
         _session = session;
         // The still frame covers the game's monitor and takes the focus itself: the card goes beside the word on it.
@@ -315,6 +314,17 @@ public sealed class LookupSessions
         _frame.SelectZone(zone);
         _pad.Steering = pad;
         return session;
+    }
+
+    /// <summary>
+    /// The whole still, read once, with the spelling fixes of a lookup (一 read for ー, digits for katakana, B-50): the
+    /// screen translation and the words chosen on the still see the same text as Alt+Q does.
+    /// </summary>
+    private async Task<OcrPage> ReadStillAsync(CapturedFrame still, OcrModelFamily family, string language)
+    {
+        var page = await _ocr.RecognizeAsync(still.Bgra, still.Width, still.Height, still.Stride, still.Bounds, family, CancellationToken.None,
+            language: language).ConfigureAwait(false);
+        return _words.Normalize(page, language is "en" or "ja" or "zh" ? language : null);
     }
 
     /// <summary>The words of the still that are already in the dictionary get a frame (Во время поиска: «Отмечать слова из словаря»).</summary>

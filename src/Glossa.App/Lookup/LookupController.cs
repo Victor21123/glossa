@@ -1040,8 +1040,11 @@ public sealed class LookupController(
         var s = settings();
         var screenLanguage = context.Choices?.Language ?? s.ScreenLanguage;
         var family = screenLanguage == "ru" ? OcrModelFamily.Cyrillic : OcrModelFamily.CjkLatin;
-        var (page, _) = await RecognizeAroundAsync(frame, x, y, family, screenLanguage, ct);
+        var forced = screenLanguage is "en" or "ja" or "zh" ? screenLanguage : null;
+        var (read, _) = await RecognizeAroundAsync(frame, x, y, family, screenLanguage, ct);
         ct.ThrowIfCancellationRequested();
+        // The spelling fixes of a word lookup: a line translated as read kept 一 for ー and digits for katakana (B-50).
+        var page = words.Normalize(read, forced);
         var tOcr = sw.ElapsedMilliseconds;
 
         if (TextBlocks.At(page, x, y) is not { } block)
@@ -1051,7 +1054,6 @@ public sealed class LookupController(
             Report(context.Trigger, "под курсором нет текста", ok: false, stages: new LookupStages(0, tOcr, tOcr, 0, null, null));
             return;
         }
-        var forced = screenLanguage is "en" or "ja" or "zh" ? screenLanguage : null;
         var lang = forced ?? Languages.DetectText(block.Text, s.PreferredCjk);
         var target = Languages.TargetFor(lang, s.NativeLanguage);
         vm.BeginTranslation(block.Text, lang);
@@ -1154,6 +1156,12 @@ public sealed class LookupController(
         });
         return true;
     }
+
+    /// <summary>
+    /// The spelling fixes of a lookup for a page read elsewhere (still frame, live translation): 一 read for ー, digits
+    /// read for katakana in a pixel font (B-50). <paramref name="language"/> is the screen language, if one is set.
+    /// </summary>
+    public OcrPage Normalize(OcrPage page, string? language) => words.Normalize(page, language is "en" or "ja" or "zh" ? language : null);
 
     /// <summary>
     /// A text translated by the translator model (with its prompt, loop cut-off and length limit), streamed to
