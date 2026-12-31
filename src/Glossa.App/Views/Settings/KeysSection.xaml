@@ -36,7 +36,7 @@
                                             Visibility="{Binding IsTranslatePurpose, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding TranslateMode}" HorizontalAlignment="Left">
-                                <ListBoxItem Content="Зона" Tag="zone" />
+                                <ListBoxItem Content="Выделение" Tag="zone" />
                                 <ListBoxItem Content="Весь экран" Tag="screen" />
                                 <ListBoxItem Content="Живой перевод" Tag="live" />
                             </ListBox>

@@ -5,8 +5,9 @@
         ResizeMode="NoResize" SizeToContent="WidthAndHeight" Left="-10000" Top="-10000"
         FontFamily="{DynamicResource UiFont}" FontSize="14" Foreground="{DynamicResource Ink}"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
-    <!-- The tray menu after the approved mockup «Меню в трее»: state of the AI, the window, the AI mode, pausing the
-         lookup hotkey, settings, exit. Drawn with the window palette, so it follows the window theme. -->
+    <!-- The tray menu after the approved mockup «Меню в трее», variant A «Список» (2026-12-31): what the lookup keys do and
+         their pause, the game's language, the local model while it answers, the window, settings, exit. Drawn with the window
+         palette, so it follows the window theme. -->
     <Window.Resources>
         <Style x:Key="TrayItem" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -42,16 +43,19 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Bd" Height="34" Padding="10,0" CornerRadius="7" Background="Transparent">
-                            <StackPanel Orientation="Horizontal">
+                            <DockPanel>
                                 <Grid Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
                                     <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Ink}" Visibility="Collapsed" />
                                 </Grid>
                                 <ContentPresenter VerticalAlignment="Center" />
-                            </StackPanel>
+                            </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Well}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Well}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
@@ -60,6 +64,53 @@
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Five equal parts across the menu. -->
+        <Style x:Key="TrayLanguages" TargetType="ListBox" BasedOn="{StaticResource Segmented}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+                        <Setter Property="FontSize" Value="13" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="0,5">
+                                        <ContentPresenter HorizontalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Band}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Inverse}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource InverseInk}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -76,33 +127,73 @@
     <Border x:Name="Panel" Margin="18,14,18,24" Width="320" Padding="6" CornerRadius="12" Background="{DynamicResource Surface}"
             BorderBrush="{DynamicResource Rule}" BorderThickness="1" Effect="{StaticResource Lift}">
         <StackPanel>
-            <StackPanel Margin="10,8,10,6">
+            <DockPanel Margin="10,8,10,7">
                 <TextBlock Text="Glossa" FontSize="15" FontWeight="Bold" />
-                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                    <Ellipse x:Name="StateDot" Width="8" Height="8" StrokeThickness="1.5" Margin="0,0,7,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="StateText" FontSize="12.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </StackPanel>
-            <Border Style="{StaticResource Sep}" />
-            <!-- While a newer version waits (the notice may have been missed or switched off by Windows). -->
-            <Button x:Name="UpdateItem" Style="{StaticResource TrayItem}" Click="OnUpdate" Visibility="Collapsed" FontWeight="SemiBold" />
-            <Button x:Name="OpenItem" Style="{StaticResource TrayItem}" Content="Открыть словарь" Click="OnOpen" />
-            <Button x:Name="StudyItem" Style="{StaticResource TrayItem}" Content="Учёба" Click="OnStudy" />
-            <Button x:Name="AiItem" Style="{StaticResource TrayItem}" Click="OnAi" Visibility="Collapsed" />
-            <Border Style="{StaticResource Sep}" />
-            <TextBlock Text="РЕЖИМ ИИ" Style="{StaticResource Caption}" Margin="10,6,10,4" />
-            <RadioButton x:Name="ModeAuto" Style="{StaticResource TrayChoice}" Content="Авто" GroupName="TrayMode" Tag="auto" Click="OnMode" />
-            <RadioButton x:Name="ModeLow" Style="{StaticResource TrayChoice}" Content="Минимум видеопамяти" GroupName="TrayMode" Tag="lowvram" Click="OnMode" />
-            <RadioButton x:Name="ModeOff" Style="{StaticResource TrayChoice}" Content="Выключен" GroupName="TrayMode" Tag="off" Click="OnMode" />
+                <TextBlock x:Name="StateText" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="16,2,0,0" VerticalAlignment="Center"
+                           TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
             <Border Style="{StaticResource Sep}" />
             <Button Style="{StaticResource TrayItem}" Click="OnToggleLookup">
                 <DockPanel>
                     <CheckBox x:Name="LookupSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsHitTestVisible="False" Focusable="False" />
-                    <TextBlock x:Name="LookupText" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LookupText" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
             </Button>
-            <Button Style="{StaticResource TrayItem}" Content="Настройки" Click="OnSettings" />
+            <StackPanel x:Name="Actions">
+                <RadioButton Style="{StaticResource TrayChoice}" GroupName="TrayAction" Tag="word" Click="OnAction" AutomationProperties.Name="Слово: карточка и словарь">
+                    <DockPanel>
+                        <TextBlock Text="карточка и словарь" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
+                        <TextBlock Text="Слово" />
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource TrayChoice}" GroupName="TrayAction" Tag="zone" Click="OnAction" AutomationProperties.Name="Выделение: обвести мышью">
+                    <DockPanel>
+                        <TextBlock Text="обвести мышью" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
+                        <TextBlock Text="Выделение" />
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource TrayChoice}" GroupName="TrayAction" Tag="screen" Click="OnAction" AutomationProperties.Name="Весь экран: поверх всех реплик">
+                    <DockPanel>
+                        <TextBlock Text="поверх всех реплик" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
+                        <TextBlock Text="Весь экран" />
+                    </DockPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource TrayChoice}" GroupName="TrayAction" Tag="live" Click="OnAction" AutomationProperties.Name="Живой перевод: субтитры по ходу игры">
+                    <DockPanel>
+                        <TextBlock Text="субтитры по ходу игры" DockPanel.Dock="Right" Style="{StaticResource Hint}" />
+                        <TextBlock Text="Живой перевод" />
+                    </DockPanel>
+                </RadioButton>
+            </StackPanel>
             <Border Style="{StaticResource Sep}" />
+            <TextBlock Text="Язык игры" FontSize="13" Foreground="{DynamicResource Muted}" Margin="10,6,10,6" />
+            <ListBox x:Name="LanguageChoice" Style="{StaticResource TrayLanguages}" Margin="10,0,10,6" SelectedValuePath="Tag" SelectionChanged="OnLanguage"
+                     AutomationProperties.Name="Язык игры" ToolTip="Если у игры в &quot;Играх и профилях&quot; выбран свой язык, для неё останется он.">
+                <ListBoxItem Content="Авто" Tag="auto" AutomationProperties.Name="Определять по тексту" />
+                <ListBoxItem Content="Англ." Tag="en" AutomationProperties.Name="Английский" />
+                <ListBoxItem Content="Яп." Tag="ja" AutomationProperties.Name="Японский" />
+                <ListBoxItem Content="Кит." Tag="zh" AutomationProperties.Name="Китайский" />
+                <ListBoxItem Content="Рус." Tag="ru" AutomationProperties.Name="Русский" />
+            </ListBox>
+            <!-- Only while a downloaded local model answers: to an online service neither means anything. -->
+            <StackPanel x:Name="ModelRows" Visibility="Collapsed">
+                <DockPanel Height="36" Margin="10,0">
+                    <Button x:Name="ModelButton" DockPanel.Dock="Right" FontSize="13" MinHeight="28" Height="28" Padding="10,0" VerticalAlignment="Center" Click="OnModel" />
+                    <TextBlock x:Name="ModelName" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ModelStatus" Style="{StaticResource Hint}" Margin="8,1,8,0" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <Button Style="{StaticResource TrayItem}" Click="OnToggleLowVram">
+                    <DockPanel>
+                        <CheckBox x:Name="LowVramSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" IsHitTestVisible="False" Focusable="False" />
+                        <TextBlock Text="Беречь видеопамять" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Button>
+            </StackPanel>
+            <Border Style="{StaticResource Sep}" />
+            <!-- While a newer version waits (the notice may have been missed or switched off by Windows). -->
+            <Button x:Name="UpdateItem" Style="{StaticResource TrayItem}" Click="OnUpdate" Visibility="Collapsed" FontWeight="SemiBold" />
+            <Button Style="{StaticResource TrayItem}" Content="Открыть Glossa" Click="OnOpen" />
+            <Button Style="{StaticResource TrayItem}" Content="Настройки" Click="OnSettings" />
             <Button Style="{StaticResource TrayItem}" Content="Выход" Click="OnExit" />
         </StackPanel>
     </Border>

@@ -685,7 +685,7 @@ public partial class HomePage : UserControl
 
     private static string TranslateModeName(string mode) => mode switch
     {
-        "screen" => "Весь экран", "live" => "Живой перевод", _ => "Зона",
+        "screen" => "Весь экран", "live" => "Живой перевод", _ => "Выделение",
     };
 
     /// <summary>The user's own keys and what they do; in «Только перевод» also the way back to the words.</summary>

@@ -705,47 +705,51 @@ public partial class App : Application
 
     private void ShowTrayMenu()
     {
-        if (_trayMenu is null)
-        {
-            var menu = _trayMenu = new TrayMenu();
-            menu.OpenRequested += () => ShowMain(MainTab.Words); // «Открыть словарь» («Главная» in «Только перевод»)
-            menu.StudyRequested += () => ShowMain(MainTab.Study);
-            menu.SettingsRequested += () => ShowMain(MainTab.Settings);
-            menu.UpdateRequested += () => _services!.OpenReleasePage(_updates?.Pending?.Url);
-            menu.ExitRequested += Quit;
-            menu.LookupToggled += SetLookup;
-            menu.AiToggled += ToggleModel;
-            menu.ModeChanged += mode =>
-            {
-                _settings.LocalAi.Mode = mode;
-                _store!.Save(_settings);
-                _services!.NotifySettingsChanged();
-                _services.NotifyChangedElsewhere();
-            };
-        }
+        _trayMenu ??= CreateTrayMenu();
         var at = WinForms.Cursor.Position;
         _trayMenu.ShowAt(at.X, at.Y, TrayState());
+    }
+
+    private TrayMenu CreateTrayMenu()
+    {
+        var menu = new TrayMenu();
+        menu.OpenRequested += () => ShowMain();
+        menu.SettingsRequested += () => ShowMain(MainTab.Settings);
+        menu.UpdateRequested += () => _services!.OpenReleasePage(_updates?.Pending?.Url);
+        menu.ExitRequested += Quit;
+        menu.LookupToggled += SetLookup;
+        menu.ModelToggled += ToggleModel;
+        menu.ActionChanged += action => Change(() => _settings.LookupAction = action);
+        menu.LanguageChanged += language => Change(() => _settings.ScreenLanguage = language);
+        menu.LowVramToggled += low => Change(() => _settings.LocalAi.Mode = low ? "lowvram" : "auto");
+        return menu;
+
+        void Change(Action write)
+        {
+            write();
+            _store!.Save(_settings);
+            _services!.NotifySettingsChanged();
+            _services.NotifyChangedElsewhere();
+        }
     }
 
     private TrayState TrayState()
     {
         var s = _settings;
         var loaded = _router?.Current?.Dictionary is not null;
-        var status = s.DictionaryEngine != "local" ? $"ИИ: \"{s.DictionaryEngine}\""
-            : s.LocalAi.Mode == "off" ? "ИИ выключен, только справочники"
-            : loaded ? $"ИИ готова, {Views.Settings.ProfileTile.Title(s.LocalAi.Profile)}"
+        var name = Views.Settings.ProfileTile.Title(s.LocalAi.Profile);
+        var status = s.CardEndpoint() is { } service ? $"отвечает {service.Name}"
+            : s.LocalAi.Mode == "off" ? "ИИ выключен"
             : !s.LocalAi.HasModel(s.LocalAi.Profile)
-                ? $"ИИ {Setup.DownloadStatus.Of(_services!, s.LocalAi.Profile) ?? Views.Settings.ProfileTile.Absent(s.LocalAi.Profile)}, {Views.Settings.ProfileTile.Title(s.LocalAi.Profile)}"
-            : !s.LocalAi.HasRuntime() ? "ИИ: движок llama.cpp не скачан"
-            : "ИИ выгружена, загрузится при поиске";
-        var mode = s.LocalAi.Mode;
-        var canLoad = s.DictionaryEngine == "local" && mode != "off" && s.LocalAi.HasModel(s.LocalAi.Profile) && s.LocalAi.HasRuntime();
-        return new TrayState(status, loaded, mode, s.Hotkey, _lookupOn, s.Purpose == "translate",
-            _updates?.Pending is { } pending ? UpdateTexts.TrayItem(pending.Version) : null, canLoad,
-            _router?.Loading == true || _router?.UnloadPending == true);
+                ? $"{name} {Setup.DownloadStatus.Of(_services!, s.LocalAi.Profile) ?? Views.Settings.ProfileTile.Absent(s.LocalAi.Profile)}"
+            : !s.LocalAi.HasRuntime() ? "движок llama.cpp не скачан"
+            : null;
+        return new TrayState(status ?? "локальная модель", s.Hotkey, _lookupOn, s.LookupAction, s.ScreenLanguage,
+            status is null ? new TrayModel(name, loaded, _router?.Loading == true || _router?.UnloadPending == true, s.LocalAi.Mode == "lowvram") : null,
+            _updates?.Pending is { } pending ? UpdateTexts.TrayItem(pending.Version) : null);
     }
 
-    /// <summary>The tray's "Загрузить модель в фон" / "Выгрузить модель" (2026-10-03); the outcome in a notice.</summary>
+    /// <summary>The tray's "Загрузить" / "Выгрузить" beside the local model (2026-10-03); the outcome in a notice.</summary>
     private async void ToggleModel()
     {
         if (_router is not { } router || router.Loading || router.UnloadPending) return;
@@ -782,7 +786,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>«Поиск по Alt+Q» in the tray: hands the combination back to a game that needs it, until switched on again.</summary>
+    /// <summary>The switch beside Alt+Q in the tray: hands the combination back to a game that needs it, until switched on again.</summary>
     private void SetLookup(bool on)
     {
         _lookupOn = on;

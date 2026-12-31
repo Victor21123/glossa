@@ -61,7 +61,7 @@ public sealed class QuoteEntry(Quote quote, string? game) : ObservableObject
 
     public string SourceName => Quote.Source switch
     {
-        QuoteSource.Zone => "Зона",
+        QuoteSource.Zone => "Выделение",
         QuoteSource.Screen => "Весь экран",
         QuoteSource.Live => "Живой перевод",
         _ => "Реплика",

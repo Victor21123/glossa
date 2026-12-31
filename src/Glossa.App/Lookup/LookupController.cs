@@ -889,7 +889,7 @@ public sealed class LookupController(
             if (ex is not LlmException) log.Error("Zone translation failed", ex);
             vm.Error = ex.Message;
             vm.IsBusy = false;
-            Report(context.Trigger, "перевод зоны: " + ex.Message, ok: false);
+            Report(context.Trigger, "перевод выделения: " + ex.Message, ok: false);
         }
     }
 
@@ -949,9 +949,9 @@ public sealed class LookupController(
         if (text.Length == 0)
         {
             log.Info($"translate zone: no text (ocr {tOcr} ms, {page.Lines.Count} lines, zone {zone.Width:F0}x{zone.Height:F0})");
-            vm.ShowMessage("В зоне не найден текст");
+            vm.ShowMessage("В выделении не найден текст");
             popup.ShowNear(zone);
-            Report(context.Trigger, "в зоне нет текста", ok: false, stages: new LookupStages(0, tOcr, tOcr, 0, null, null));
+            Report(context.Trigger, "в выделении нет текста", ok: false, stages: new LookupStages(0, tOcr, tOcr, 0, null, null));
             return;
         }
         var lang = forced ?? Languages.DetectText(text, s.PreferredCjk);
@@ -982,7 +982,7 @@ public sealed class LookupController(
         vm.IsBusy = false;
         vm.Status = null;
         vm.Timing = string.Format(Russian, "ИИ {0:0.0} с, {1}", sw.Elapsed.TotalSeconds, model);
-        Report(context.Trigger, string.Format(Russian, "перевод зоны, {0:0.0} с", sw.Elapsed.TotalSeconds), ok: true, sw.Elapsed.TotalSeconds,
+        Report(context.Trigger, string.Format(Russian, "перевод выделения, {0:0.0} с", sw.Elapsed.TotalSeconds), ok: true, sw.Elapsed.TotalSeconds,
             model, new LookupStages(0, tOcr, tOcr, tCard, null, sw.ElapsedMilliseconds));
     }
 

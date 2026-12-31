@@ -532,11 +532,23 @@ internal static class CardSnapshots
             }
 
             var tray = new TrayMenu();
-            tray.Fill(new TrayState("ИИ выгружена, загрузится при поиске", false, "auto", "Alt+Q", true));
+            tray.Fill(new TrayState("отвечает DeepSeek", "Alt+Q", true, "zone", "auto"));
             Save(tray, Path.Combine(folder, $"tray-{themeName}.png"));
             tray.Close();
+            foreach (var (name, state) in new[]
+                     {
+                         ("local", new TrayState("локальная модель", "Alt+Q", true, "word", "ja", new TrayModel(Settings.ProfileTile.Title("gemma26b"), false, false, false))),
+                         ("leaving", new TrayState("локальная модель", "Alt+Q", true, "screen", "auto", new TrayModel(Settings.ProfileTile.Title("gemma26b"), true, true, true))),
+                         ("paused", new TrayState("Gemma 4 26B скачивается, 13%", "Ctrl+Shift+F12", false, "live", "zh")),
+                     })
+            {
+                var other = new TrayMenu();
+                other.Fill(state);
+                Save(other, Path.Combine(folder, $"tray-{themeName}-{name}.png"));
+                other.Close();
+            }
             var trayUpdate = new TrayMenu();
-            trayUpdate.Fill(new TrayState("ИИ выгружена, загрузится при поиске", false, "auto", "Alt+Q", true,
+            trayUpdate.Fill(new TrayState("отвечает DeepSeek", "Alt+Q", true, "word", "auto",
                 UpdateItem: Glossa.Core.Updates.UpdateTexts.TrayItem("0.1.0")));
             Save(trayUpdate, Path.Combine(folder, $"tray-{themeName}-update.png"));
             trayUpdate.Close();

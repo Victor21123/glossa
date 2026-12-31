@@ -70,6 +70,21 @@ public sealed class AppSettings
     /// </summary>
     public string TranslateMode { get; set; } = "zone";
 
+    /// <summary>
+    /// <see cref="Purpose"/> and <see cref="TranslateMode"/> as the one choice of the tray menu: word, zone, screen or live.
+    /// Back to the word, the way of translating is kept for the next time.
+    /// </summary>
+    [JsonIgnore]
+    public string LookupAction
+    {
+        get => Purpose == "translate" ? TranslateMode : "word";
+        set
+        {
+            Purpose = value == "word" ? "dictionary" : "translate";
+            if (value != "word") TranslateMode = value;
+        }
+    }
+
     /// <summary>Настройки → Игры и профили: the programs words were looked up in, each created at its first lookup.</summary>
     public List<GameProfile> Games { get; set; } = [];
 

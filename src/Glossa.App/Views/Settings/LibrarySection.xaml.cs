@@ -29,7 +29,7 @@ public partial class LibrarySection : UserControl
         _library = library;
         DataContext = new LibrarySectionContext(model, library);
         ShotsFolder.Content = DataPaths.Shots;
-        QuotesNote.Text = $"\"Реплика\", \"Зона\" и \"Весь экран\" - сами, живой перевод - по {services.Settings.Quotes.LiveHotkey}; "
+        QuotesNote.Text = $"\"Реплика\", \"Выделение\" и \"Весь экран\" - сами, живой перевод - по {services.Settings.Quotes.LiveHotkey}; "
                           + "смотреть - \"Словарь\" -> \"Цитаты\"";
         FillPreview();
         FaceShot.SizeChanged += (_, _) => ArrangeFace();

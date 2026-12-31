@@ -170,7 +170,7 @@ public sealed class SettingsViewModel : ObservableObject
         "live" => $"Живой перевод: {S.Hotkey} включает его в игре, повторное нажатие выключает. Glossa следит за экраном и " +
                   "переводит каждую новую реплику субтитром над ней, пока игра впереди. Не включается в играх с античитом и не " +
                   "виден в эксклюзивном полноэкранном режиме. Нагрузка: ~0,4 с распознавания при смене текста и ~1 с перевода на реплику.",
-        _ => $"Зона: нажми {S.Hotkey} - кадр остановится; обведи мышью текст, и рядом появится перевод всего, что внутри, ~1,5 с " +
+        _ => $"Выделение: нажми {S.Hotkey} - кадр остановится; обведи мышью текст, и рядом появится перевод всего, что внутри, ~1,5 с " +
              "(трудные слова модель перечитывает, до 3,6 с на каждое). Щелчок без рамки - абзац под курсором, Esc - назад в игру. " +
              "Геймпад в этом режиме переводит весь экран.",
     };
@@ -523,6 +523,11 @@ public sealed class SettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(AiMode));
         OnPropertyChanged(nameof(AiModeNote));
+        OnPropertyChanged(nameof(TranslateMode));
+        OnPropertyChanged(nameof(TranslateModeNote));
+        OnPropertyChanged(nameof(IsTranslatePurpose));
+        OnPropertyChanged(nameof(Purpose));
+        OnPropertyChanged(nameof(ScreenLanguage));
     }
 
     /// <summary>Writes pending changes now (the window is closing, or the app needs them at once).</summary>

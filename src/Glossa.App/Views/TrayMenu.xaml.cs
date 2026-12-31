@@ -2,20 +2,22 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Shapes;
 using Glossa.App.Interop;
 
 namespace Glossa.App.Views;
 
 /// <summary>What the tray menu shows when it opens.</summary>
-/// <remarks>
-/// <paramref name="TranslateOnly"/>: «Только перевод», where the dictionary is hidden and the item opens «Главная».
-/// <paramref name="UpdateItem"/>: the text of the item that opens the release page while a newer version waits; null - no item.
-/// <paramref name="CanLoad"/>: a local model ready to load, so "Загрузить модель в фон" / "Выгрузить модель" shows.
-/// <paramref name="AiBusy"/>: the model loading, or about to leave after a lookup - the item waits.
-/// </remarks>
-public sealed record TrayState(string Status, bool AiLoaded, string Mode, string Hotkey, bool LookupOn, bool TranslateOnly = false,
-    string? UpdateItem = null, bool CanLoad = false, bool AiBusy = false);
+/// <param name="Status">Who answers, beside the name.</param>
+/// <param name="Action">What the lookup keys do (<see cref="Glossa.Core.Config.AppSettings.LookupAction"/>).</param>
+/// <param name="Language">Language of the text on screen: auto, en, ja, zh or ru.</param>
+/// <param name="Model">The local model, ready to load or loaded; null when something else answers.</param>
+/// <param name="UpdateItem">The text of the item that opens the release page while a newer version waits; null - no item.</param>
+public sealed record TrayState(string Status, string Hotkey, bool LookupOn, string Action, string Language, TrayModel? Model = null,
+    string? UpdateItem = null);
+
+/// <param name="Busy">Loading, or about to leave after a lookup.</param>
+/// <param name="LowVram">Mostly in RAM.</param>
+public sealed record TrayModel(string Name, bool Loaded, bool Busy, bool LowVram);
 
 /// <summary>The tray icon's menu, drawn like the rest of Glossa; it closes as soon as it loses focus.</summary>
 public partial class TrayMenu : Window
@@ -23,18 +25,24 @@ public partial class TrayMenu : Window
     /// <summary>Transparent margin around the panel that holds its shadow (Panel's margin).</summary>
     private const double ShadowRight = 18, ShadowBottom = 24;
 
-    private bool _lookupOn;
+    private bool _lookupOn, _lowVram;
+
+    /// <summary>The menu is being filled: the choices it shows are not the user's clicks.</summary>
+    private bool _filling;
 
     public event Action? OpenRequested;
-    public event Action? StudyRequested;
     public event Action? SettingsRequested;
     public event Action? UpdateRequested;
     public event Action? ExitRequested;
-    public event Action<string>? ModeChanged;
     public event Action<bool>? LookupToggled;
 
-    /// <summary>"Загрузить модель в фон" or "Выгрузить модель".</summary>
-    public event Action? AiToggled;
+    /// <summary>word, zone, screen or live.</summary>
+    public event Action<string>? ActionChanged;
+    public event Action<string>? LanguageChanged;
+    public event Action<bool>? LowVramToggled;
+
+    /// <summary>Load the local model into the background, or let it go.</summary>
+    public event Action? ModelToggled;
 
     public TrayMenu()
     {
@@ -70,23 +78,32 @@ public partial class TrayMenu : Window
 
     internal void Fill(TrayState state)
     {
+        _filling = true;
         StateText.Text = state.Status;
         UpdateItem.Content = state.UpdateItem;
         UpdateItem.Visibility = state.UpdateItem is null ? Visibility.Collapsed : Visibility.Visible;
-        OpenItem.Content = state.TranslateOnly ? "Открыть Glossa" : "Открыть словарь";
-        StudyItem.Visibility = state.TranslateOnly ? Visibility.Collapsed : Visibility.Visible;
-        AiItem.Visibility = state.CanLoad ? Visibility.Visible : Visibility.Collapsed;
-        AiItem.IsEnabled = !state.AiBusy;
-        AiItem.Content = state.AiBusy ? (state.AiLoaded ? "Модель выгрузится после поиска" : "Модель загружается...")
-            : state.AiLoaded ? "Выгрузить модель" : "Загрузить модель в фон";
-        StateDot.SetResourceReference(Shape.FillProperty, state.AiLoaded ? "Good" : "Surface");
-        StateDot.SetResourceReference(Shape.StrokeProperty, state.AiLoaded ? "Good" : "Muted");
-        ModeAuto.IsChecked = state.Mode == "auto";
-        ModeLow.IsChecked = state.Mode == "lowvram";
-        ModeOff.IsChecked = state.Mode == "off";
-        _lookupOn = state.LookupOn;
-        LookupSwitch.IsChecked = state.LookupOn;
-        LookupText.Text = $"Поиск по {Settings.KeyCaps.Display(state.Hotkey)}";
+        LookupText.Text = Settings.KeyCaps.Display(state.Hotkey);
+        ShowLookup(state.LookupOn);
+        foreach (var choice in Actions.Children.OfType<RadioButton>()) choice.IsChecked = choice.Tag as string == state.Action;
+        LanguageChoice.SelectedValue = state.Language;
+        ModelRows.Visibility = state.Model is null ? Visibility.Collapsed : Visibility.Visible;
+        if (state.Model is { } model)
+        {
+            ModelName.Text = model.Name;
+            ModelStatus.Text = model.Busy ? (model.Loaded ? "выгрузится после поиска" : "загружается...") : model.Loaded ? "загружена" : "не загружена";
+            ModelButton.Content = model.Loaded ? "Выгрузить" : "Загрузить";
+            ModelButton.Visibility = model.Busy ? Visibility.Collapsed : Visibility.Visible;
+            LowVramSwitch.IsChecked = _lowVram = model.LowVram;
+        }
+        _filling = false;
+    }
+
+    /// <summary>Paused, the keys do none of the four things: the list says so.</summary>
+    private void ShowLookup(bool on)
+    {
+        LookupSwitch.IsChecked = _lookupOn = on;
+        Actions.IsEnabled = on;
+        Actions.Opacity = on ? 1 : 0.45;
     }
 
     private void OnOpen(object sender, RoutedEventArgs e)
@@ -101,16 +118,10 @@ public partial class TrayMenu : Window
         UpdateRequested?.Invoke();
     }
 
-    private void OnStudy(object sender, RoutedEventArgs e)
+    private void OnModel(object sender, RoutedEventArgs e)
     {
         Hide();
-        StudyRequested?.Invoke();
-    }
-
-    private void OnAi(object sender, RoutedEventArgs e)
-    {
-        Hide();
-        AiToggled?.Invoke();
+        ModelToggled?.Invoke();
     }
 
     private void OnSettings(object sender, RoutedEventArgs e)
@@ -125,16 +136,26 @@ public partial class TrayMenu : Window
         ExitRequested?.Invoke();
     }
 
-    /// <summary>The mode applies at once; the menu stays open so the choice is seen.</summary>
-    private void OnMode(object sender, RoutedEventArgs e)
+    /// <summary>A choice applies at once; the menu stays open so it is seen.</summary>
+    private void OnAction(object sender, RoutedEventArgs e)
     {
-        if (sender is RadioButton { Tag: string mode }) ModeChanged?.Invoke(mode);
+        if (sender is RadioButton { Tag: string action }) ActionChanged?.Invoke(action);
+    }
+
+    private void OnLanguage(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_filling && LanguageChoice.SelectedValue is string language) LanguageChanged?.Invoke(language);
+    }
+
+    private void OnToggleLowVram(object sender, RoutedEventArgs e)
+    {
+        LowVramSwitch.IsChecked = _lowVram = !_lowVram;
+        LowVramToggled?.Invoke(_lowVram);
     }
 
     private void OnToggleLookup(object sender, RoutedEventArgs e)
     {
-        _lookupOn = !_lookupOn;
-        LookupSwitch.IsChecked = _lookupOn;
+        ShowLookup(!_lookupOn);
         LookupToggled?.Invoke(_lookupOn);
     }
 }
