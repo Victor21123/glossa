@@ -478,7 +478,7 @@ public sealed class UpdateInstallTests : IDisposable
         using (new FileStream(At("app", "z.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             var installing = Task.Run(() => Job().Run(_ => UpdateStart.Died, _ => { }, new Quiet(), TimeSpan.FromSeconds(3)));
-            for (var i = 0; i < 200 && !(File.Exists(At("app", ".glossa-previous", "Glossa.exe")) && File.Exists(At("app", "added.dll"))); i++) await Task.Delay(10);
+            while (!installing.IsCompleted && !(File.Exists(At("app", ".glossa-previous", "Glossa.exe")) && File.Exists(At("app", "added.dll")))) await Task.Delay(10); // no clock: a busy disk takes its time
             await Task.Delay(100);
             found = CutShort("cut");
             await installing;
