@@ -93,6 +93,8 @@
                     <Button x:Name="ShotBox" Style="{StaticResource ShotButton}" Click="OnOpenScene">
                         <Grid>
                             <v:GameShot x:Name="Shot" Blank="{DynamicResource Well}" SizeChanged="OnShotSized" />
+                            <TextBlock x:Name="NoShot" Text="Кадра нет" FontSize="15" Foreground="{DynamicResource Muted}" Visibility="Collapsed"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <!-- «Только перевод»: the translation on a plate at its line, as Glossa lays it over the game. -->
                             <Canvas ClipToBounds="True" IsHitTestVisible="False">
                                 <Border x:Name="Plate" CornerRadius="5" BorderThickness="1" Padding="14,8" Background="{DynamicResource Surface}"

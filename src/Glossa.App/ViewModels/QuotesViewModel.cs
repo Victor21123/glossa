@@ -33,7 +33,8 @@ public sealed class QuoteEntry(Quote quote, string? game) : ObservableObject
         Quote = quote;
         Game = game;
         OnPropertyChanged(string.Empty);
-        OnPropertyChanged(nameof(DayGroup)); // live grouping listens for the property by name
+        OnPropertyChanged(nameof(DayGroup)); // live grouping listens for the properties by name
+        OnPropertyChanged(nameof(GameGroup));
     }
 
     public string? ShotPath => Quote.ShotFile is { } f ? Path.Combine(DataPaths.Root, f) : null;
@@ -43,15 +44,19 @@ public sealed class QuoteEntry(Quote quote, string? game) : ObservableObject
     public DateTime SeenLocal => Quote.SeenUtc.ToLocalTime();
 
     /// <summary>List group: «СЕГОДНЯ», «ВЧЕРА» or the date, as the words'.</summary>
-    public string DayGroup
+    public string DayGroup => Day(SeenLocal);
+
+    /// <summary>The same for the list by the day a line was first kept.</summary>
+    public string AddedGroup => Day(Quote.CreatedUtc.ToLocalTime());
+
+    public string GameGroup => Game ?? "Без игры";
+
+    private static string Day(DateTime at)
     {
-        get
-        {
-            var d = SeenLocal.Date;
-            if (d == DateTime.Today) return "СЕГОДНЯ";
-            if (d == DateTime.Today.AddDays(-1)) return "ВЧЕРА";
-            return d.ToString(d.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Ru).ToUpper(Ru);
-        }
+        var d = at.Date;
+        if (d == DateTime.Today) return "СЕГОДНЯ";
+        if (d == DateTime.Today.AddDays(-1)) return "ВЧЕРА";
+        return d.ToString(d.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Ru).ToUpper(Ru);
     }
 
     public string SourceName => Quote.Source switch
@@ -108,6 +113,17 @@ public sealed class QuoteScope(string key, string name, int count, Func<QuoteEnt
 
 public sealed record QuoteScopeGroup(string Title, IReadOnlyList<QuoteScope> Items);
 
+/// <summary>An order of the list; <paramref name="Group"/> is the property its headings come from, null - no headings.</summary>
+public sealed record QuoteSortChoice(string Name, QuoteSort Sort, string? Group)
+{
+    public override string ToString() => Name; // the closed list shows the choice as text
+}
+
+public sealed record QuotePeriod(string Name, int Days)
+{
+    public override string ToString() => Name;
+}
+
 /// <summary>
 /// «Словарь» → «Цитаты» (decided 2026-09-30): the lines translated in «Только перевод», with their frames when kept;
 /// frames can go for the chosen quotes or all of them, the quotes stay.
@@ -125,13 +141,15 @@ public sealed class QuotesViewModel : ObservableObject
     {
         _services = services;
         View = CollectionViewSource.GetDefaultView(Items);
-        View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(QuoteEntry.DayGroup)));
-        View.Filter = o => o is QuoteEntry q && (_scope?.Matches(q) ?? true) && Matches(q, _search);
+        View.GroupDescriptions.Add(new PropertyGroupDescription(_sort.Group));
+        View.Filter = o => o is QuoteEntry q && (_scope?.Matches(q) ?? true) && QuoteOrder.Within(q.SeenLocal, _period.Days, DateTime.Today)
+                           && Matches(q, _search);
         // A quote seen again today moves to «Сегодня» without a refresh (a refresh would drop a selection of several).
         if (View is ICollectionViewLiveShaping live)
         {
             live.IsLiveGrouping = true;
             live.LiveGroupingProperties.Add(nameof(QuoteEntry.DayGroup));
+            live.LiveGroupingProperties.Add(nameof(QuoteEntry.GameGroup));
         }
         Reload();
     }
@@ -139,6 +157,47 @@ public sealed class QuotesViewModel : ObservableObject
     public ObservableCollection<QuoteEntry> Items { get; } = [];
     public ICollectionView View { get; }
     public ObservableCollection<QuoteScopeGroup> Sidebar { get; } = [];
+
+    public static IReadOnlyList<QuoteSortChoice> Sorts { get; } =
+    [
+        new("Сначала новые", QuoteSort.Newest, nameof(QuoteEntry.DayGroup)),
+        new("Сначала старые", QuoteSort.Oldest, nameof(QuoteEntry.DayGroup)),
+        new("По дате добавления", QuoteSort.Added, nameof(QuoteEntry.AddedGroup)),
+        new("По алфавиту", QuoteSort.Text, null),
+        new("По переводу", QuoteSort.Translation, null),
+        new("По игре", QuoteSort.Game, nameof(QuoteEntry.GameGroup)),
+        new("Чаще встречались", QuoteSort.Often, null),
+    ];
+
+    public static IReadOnlyList<QuotePeriod> Periods { get; } =
+        [new("За всё время", 0), new("За сегодня", 1), new("За 7 дней", 7), new("За 30 дней", 30), new("За год", 365)];
+
+    private QuoteSortChoice _sort = Sorts[0];
+    private QuotePeriod _period = Periods[0];
+
+    public QuoteSortChoice Sort
+    {
+        get => _sort;
+        set
+        {
+            if (value is null || !SetProperty(ref _sort, value)) return;
+            View.GroupDescriptions.Clear();
+            Reload();
+            if (value.Group is { } group) View.GroupDescriptions.Add(new PropertyGroupDescription(group));
+            Selected = View.Cast<QuoteEntry>().FirstOrDefault(); // a new order is read from its top
+        }
+    }
+
+    public QuotePeriod Period
+    {
+        get => _period;
+        set
+        {
+            if (value is null || !SetProperty(ref _period, value)) return;
+            Refresh();
+            if (Selected is null || !View.Contains(Selected)) Selected = View.Cast<QuoteEntry>().FirstOrDefault();
+        }
+    }
 
     public string Search
     {
@@ -157,6 +216,9 @@ public sealed class QuotesViewModel : ObservableObject
 
     public bool IsEmpty => Items.Count == 0;
 
+    /// <summary>There are quotes, but none under this search, period and catalogue entry.</summary>
+    public bool NothingFound => Items.Count > 0 && View.IsEmpty;
+
     /// <summary>
     /// Everything from the library as it is now, merged into the list in place: quotes kept beside a translation arrive
     /// while the user may have several chosen, and clearing the list would drop that choice (the next «Удалить» would
@@ -165,7 +227,9 @@ public sealed class QuotesViewModel : ObservableObject
     public void Reload()
     {
         var games = _services.Games;
-        var fresh = _services.Library.ListQuotes();
+        string? GameOf(Quote q) => (games is not null && !string.IsNullOrWhiteSpace(q.AppExe) ? games.DisplayName(q.AppExe, q.WindowTitle) : null)
+                                   ?? Blank(q.WindowTitle) ?? Blank(q.AppExe);
+        var fresh = QuoteOrder.Sort(_services.Library.ListQuotes(), _sort.Sort, GameOf);
         var ids = fresh.Select(q => q.Id).ToHashSet();
         for (var i = Items.Count - 1; i >= 0; i--)
             if (!ids.Contains(Items[i].Quote.Id)) Items.RemoveAt(i);
@@ -173,8 +237,7 @@ public sealed class QuotesViewModel : ObservableObject
         for (var i = 0; i < fresh.Count; i++)
         {
             var q = fresh[i];
-            var game = (games is not null && !string.IsNullOrWhiteSpace(q.AppExe) ? games.DisplayName(q.AppExe, q.WindowTitle) : null)
-                       ?? Blank(q.WindowTitle) ?? Blank(q.AppExe);
+            var game = GameOf(q);
             if (known.TryGetValue(q.Id, out var entry))
             {
                 entry.Update(q, game);
@@ -187,6 +250,7 @@ public sealed class QuotesViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
         if (Selected is null || !Items.Contains(Selected)) Selected = View.Cast<QuoteEntry>().FirstOrDefault();
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(NothingFound));
     }
 
     public void SelectScope(QuoteScope scope)
@@ -227,6 +291,7 @@ public sealed class QuotesViewModel : ObservableObject
     {
         View.Refresh();
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(NothingFound));
     }
 
     /// <summary>The line, its translation or the game: every word of the search somewhere in them.</summary>

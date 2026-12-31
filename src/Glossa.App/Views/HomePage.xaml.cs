@@ -620,7 +620,7 @@ public partial class HomePage : UserControl
         AiMissing.Visibility = Shown(missing is not null || _aiError is not null);
         var router = services.Ai;
         AiLinkLabel.Text = api is not null || ready ? "Подключение" : "Модель";
-        AiLink.Text = api is not null ? $"{api.Name}, {(api.IsLocal ? "свой сервер" : "через интернет")}"
+        AiLink.Text = api is not null ? $"{api.Name}, {(api.IsLocal ? "свой сервер" : "через API")}"
             : !ready ? name
             : loaded && router.UnloadPending ? "на этом ПК, выгрузится, как только закончит поиск"
             : loaded && router.Pinned ? "на этом ПК, держится в фоне"
@@ -714,18 +714,49 @@ public partial class HomePage : UserControl
     private bool _sceneIsQuote;
     private (string Text, string Language)? _speak;
     private IReadOnlyList<Func<Button>> _film = [];
+
+    /// <summary>What the user clicked in the row, on view instead of the newest until something newer comes.</summary>
+    private string? _chosen;
+    private string? _newest;
+    private bool _framed;
+    private bool _reading;
     private int _columns;
 
-    /// <summary>The newest word with a frame is the scene, the next ones the row under it; no frames at all - the newest word alone.</summary>
+    /// <summary>
+    /// The scene is the one clicked, else the newest with a frame, else the newest. The row under it holds the last ones, the
+    /// scene among them and marked, and stays as it is while the user goes through it.
+    /// </summary>
+    private T? PickScene<T>(IReadOnlyList<T> recent, Func<T, string> id, Func<T, string?> frame) where T : class
+    {
+        var newest = recent.Count > 0 ? id(recent[0]) : null;
+        if (newest != _newest) (_newest, _chosen) = (newest, null);
+        _framed = recent.Take(FilmLength).Any(x => File.Exists(frame(x)));
+        return recent.Take(FilmLength).FirstOrDefault(x => id(x) == _chosen)
+               ?? recent.FirstOrDefault(x => File.Exists(frame(x))) ?? recent.FirstOrDefault();
+    }
+
+    private const int FilmLength = 6;
+
+    /// <summary>A click in the row: that scene comes on view here; the dictionary opens from the scene or by "Все ...".</summary>
+    private void Choose(string id)
+    {
+        if (id == _sceneId) return;
+        _chosen = id;
+        var focused = Recent.Children.OfType<Button>().ToList().FindIndex(b => b.IsKeyboardFocused);
+        Refresh();
+        if (focused >= 0 && focused < Recent.Children.Count) Recent.Children[focused].Focus(); // the row was built anew
+    }
+
+    /// <summary>The scene and the row of words.</summary>
     private void FillWords(IReadOnlyList<SavedWord> words, LibraryStats stats)
     {
         var recent = words.OrderByDescending(w => w.LastSeenUtc).Select(w => new WordEntry(w, GameName)).ToList();
-        var scene = recent.FirstOrDefault(w => File.Exists(w.ShotPath)) ?? recent.FirstOrDefault();
+        var scene = PickScene(recent, w => w.Word.Id, w => w.ShotPath);
         ShowPanels(scene is null ? EmptyPanel : WordPanel, scene is null ? null : scene.Word.Id, quote: false);
         FilmTitle.Text = "Последние слова";
         AllLink.Content = words.Count == 1 ? "Открыть словарь" : $"Все {words.Count.ToString("N0", Russian)} {Plural(words.Count, "слово", "слова", "слов")}";
         AllLink.ToolTip = stats.AddedThisWeek > 0 ? $"+{stats.AddedThisWeek} за неделю" : "за неделю новых нет";
-        _film = recent.Where(w => w != scene).Take(6).Select(w => (Func<Button>)(() => WordShot(w))).ToList();
+        _film = recent.Take(FilmLength).Select(w => (Func<Button>)(() => WordShot(w))).ToList();
         FillFilm();
         if (scene is null)
         {
@@ -762,12 +793,12 @@ public partial class HomePage : UserControl
     private void FillQuotes(IReadOnlyList<Quote> quotes)
     {
         var recent = quotes.Select(q => new QuoteEntry(q, GameName(q.AppExe, q.WindowTitle))).ToList(); // newest first
-        var scene = recent.FirstOrDefault(q => File.Exists(q.ShotPath)) ?? recent.FirstOrDefault();
+        var scene = PickScene(recent, q => q.Quote.Id, q => q.ShotPath);
         ShowPanels(scene is null ? EmptyPanel : QuotePanel, scene?.Quote.Id, quote: true);
         FilmTitle.Text = "Последние реплики";
         AllLink.Content = quotes.Count == 1 ? "Открыть цитаты" : $"Все {quotes.Count.ToString("N0", Russian)} {Plural(quotes.Count, "цитата", "цитаты", "цитат")}";
         AllLink.ToolTip = null;
-        _film = recent.Where(q => q != scene).Take(6).Select(q => (Func<Button>)(() => QuoteShot(q))).ToList();
+        _film = recent.Take(FilmLength).Select(q => (Func<Button>)(() => QuoteShot(q))).ToList();
         FillFilm();
         if (scene is null)
         {
@@ -793,11 +824,17 @@ public partial class HomePage : UserControl
         Film.Visibility = Shown(id is not null);
     }
 
-    /// <summary>The big frame; without one the words take the whole width.</summary>
+    /// <summary>
+    /// The big frame. Without one its place stays while others in the row have theirs, so that the page does not jump from
+    /// click to click; with no frames at all the words take the whole width.
+    /// </summary>
     private void ShowScene(string? path, PixelRect? box)
     {
         _scenePath = File.Exists(path) ? path : null;
-        ShotBox.Visibility = Shown(_scenePath is not null);
+        _framed = _sceneId is not null && (_framed || _scenePath is not null);
+        ShotBox.Visibility = Shown(_framed);
+        NoShot.Visibility = Shown(_scenePath is null);
+        _reading = false;
         if (_scenePath is null) Shot.Show(null, null, false);
         else ShowFrame(Shot, _scenePath, 1920, box, ring: !_sceneIsQuote);
         PlacePlate();
@@ -830,7 +867,7 @@ public partial class HomePage : UserControl
         var (text, offset) = Highlight.Near(w.ContextText ?? "", w.ContextOffset, w.SurfaceLength, w.Word.Language is "ja" or "zh" or "ko" ? 28 : 56);
         Mark(line, text, offset, w.SurfaceLength);
         var id = w.Word.Id;
-        return ShotButton(w.ShotPath, w.WordBox, w.Game, w.Headword, () => OpenWord?.Invoke(id),
+        return ShotButton(id, w.ShotPath, w.WordBox, w.Game, w.Headword,
             head, new TextBlock { Text = w.HereTranslation ?? w.Translation, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis }, line);
     }
 
@@ -839,7 +876,7 @@ public partial class HomePage : UserControl
         var line = Small(q.TextFont);
         line.Text = q.Text;
         var id = q.Quote.Id;
-        return ShotButton(q.ShotPath, q.Box, q.Game, q.Translation ?? q.Text, () => OpenQuote?.Invoke(id),
+        return ShotButton(id, q.ShotPath, q.Box, q.Game, q.Translation ?? q.Text,
             new TextBlock
             {
                 Text = q.Translation, FontWeight = FontWeights.Medium, LineHeight = 20, MaxHeight = 40, TextWrapping = TextWrapping.Wrap,
@@ -860,7 +897,7 @@ public partial class HomePage : UserControl
     }
 
     /// <summary>A small frame, closer to the word than the whole screen, and what stands under it; the game's name in place of a missing frame.</summary>
-    private Button ShotButton(string? path, PixelRect? box, string? game, string name, Action open, params TextBlock[] texts)
+    private Button ShotButton(string id, string? path, PixelRect? box, string? game, string name, params TextBlock[] texts)
     {
         var shot = new GameShot { Zoom = 1.35, Radius = 6 };
         shot.SetResourceReference(GameShot.BlankProperty, "Well");
@@ -877,12 +914,18 @@ public partial class HomePage : UserControl
             note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             picture.Children.Add(note);
         }
+        if (id == _sceneId)
+        {
+            var mark = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(9), Margin = new Thickness(-4), IsHitTestVisible = false };
+            mark.SetResourceReference(Border.BorderBrushProperty, "Ink");
+            picture.Children.Add(mark);
+        }
         var stack = new StackPanel();
         stack.Children.Add(picture);
         foreach (var text in texts.Where(t => t.Inlines.Count > 0)) stack.Children.Add(text);
         var button = new Button { Style = (Style)FindResource("ShotButton"), Margin = new Thickness(0, 0, 20, 0), Content = stack };
-        System.Windows.Automation.AutomationProperties.SetName(button, name);
-        button.Click += (_, _) => open();
+        System.Windows.Automation.AutomationProperties.SetName(button, id == _sceneId ? name + ", показано" : name);
+        button.Click += (_, _) => Choose(id);
         return button;
     }
 
@@ -898,15 +941,19 @@ public partial class HomePage : UserControl
             _frames[key] = reading = Task.Run(() => ImageFiles.Frame(path, width));
         try
         {
-            if (!reading.IsCompleted) shot.Show(null, null, false);
+            // The big frame keeps the scene before until the next one is read: an empty place would flash at every click.
+            if (!reading.IsCompleted && shot == Shot) _reading = true;
+            else if (!reading.IsCompleted) shot.Show(null, null, false);
             var frame = await reading;
             if (shot == Shot && _scenePath != path) return; // another scene meanwhile
+            if (shot == Shot) _reading = false;
             shot.Show(frame, box, ring);
             if (shot == Shot) PlacePlate();
         }
         catch (Exception ex)
         {
             _frames.Remove(key);
+            if (shot != Shot || _scenePath == path) shot.Show(null, null, false);
             _services?.Log.Error("Home page: a frame", ex);
         }
     }
@@ -920,7 +967,7 @@ public partial class HomePage : UserControl
     private void PlacePlate()
     {
         Plate.Visibility = Visibility.Collapsed;
-        if (!_sceneIsQuote || string.IsNullOrWhiteSpace(PlateText.Text) || Shot.ActualWidth <= 0 || Shot.BoxPlace() is not { } line) return;
+        if (!_sceneIsQuote || _reading || string.IsNullOrWhiteSpace(PlateText.Text) || Shot.ActualWidth <= 0 || Shot.BoxPlace() is not { } line) return;
         const double Edge = 12, Gap = 6;
         double w = Shot.ActualWidth, h = Shot.ActualHeight;
         Plate.MaxWidth = Math.Min(Math.Max(line.Width + 28, 360), w - 2 * Edge);
@@ -1029,7 +1076,7 @@ public partial class HomePage : UserControl
 
         var inner = ActualWidth - Main.Margin.Left - Main.Margin.Right - (narrow ? 0 : side);
         var gap = narrow ? 28 : SceneGap;
-        var framed = _scenePath is not null;
+        var framed = _framed;
         // The rest of the page stays in sight when the frame gives up a little of its height for it.
         var rest = narrow ? 0 : Main.Margin.Top + Main.Margin.Bottom + Room(Film) + Room(Lower);
         var tall = Math.Clamp(ActualHeight - rest, ActualHeight * 0.44, ActualHeight * 0.56);

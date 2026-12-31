@@ -394,7 +394,7 @@
                     <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <RadioButton x:Name="PlaceCloud" GroupName="AiPlace" Style="{StaticResource PlaceChoice}" Content="Через интернет" Click="OnPlace"
+                <RadioButton x:Name="PlaceCloud" GroupName="AiPlace" Style="{StaticResource PlaceChoice}" Content="Через API" Click="OnPlace"
                              Tag="Быстро, по твоему ключу. Видеокарта свободна для игры." />
                 <RadioButton x:Name="PlaceLocal" Grid.Column="2" GroupName="AiPlace" Style="{StaticResource PlaceChoice}" Content="Локальная модель" Click="OnPlace"
                              Tag="Без интернета и бесплатно. Занимает видеопамять." />

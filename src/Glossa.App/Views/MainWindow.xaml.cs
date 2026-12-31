@@ -401,7 +401,7 @@ public partial class MainWindow : Window
         var loaded = _services.Ai.Current?.Dictionary is not null;
         if (_services.Settings.CardEndpoint() is { } api)
         {
-            AiStatus.Text = $"ИИ: {api.Name}, через интернет";
+            AiStatus.Text = $"ИИ: {api.Name}, через API";
             AiDot.SetResourceReference(Shape.FillProperty, "Good");
             AiDot.SetResourceReference(Shape.StrokeProperty, "Good");
             return;

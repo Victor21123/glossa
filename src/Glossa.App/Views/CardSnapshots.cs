@@ -293,6 +293,15 @@ internal static class CardSnapshots
             // «Словарь» → «Цитаты»: the newest quote with its frame, then two chosen at once.
             window.ShowDictionary(quotes: true);
             SaveWindow(window, Path.Combine(folder, $"quotes-{themeName}.png"));
+            var quotes = window.QuotesPage.Model!;
+            quotes.Sort = ViewModels.QuotesViewModel.Sorts.First(x => x.Name == "По игре");
+            SaveWindow(window, Path.Combine(folder, $"quotes-{themeName}-by-game.png"));
+            quotes.Sort = ViewModels.QuotesViewModel.Sorts.First(x => x.Name == "По алфавиту");
+            quotes.Period = ViewModels.QuotesViewModel.Periods.First(x => x.Days == 1);
+            SaveWindow(window, Path.Combine(folder, $"quotes-{themeName}-by-text-today.png"));
+            quotes.Search = "такого точно нет";
+            SaveWindow(window, Path.Combine(folder, $"quotes-{themeName}-nothing.png"));
+            (quotes.Search, quotes.Sort, quotes.Period) = ("", ViewModels.QuotesViewModel.Sorts[0], ViewModels.QuotesViewModel.Periods[0]);
             window.QuotesPage.QuotesList.SelectedItems.Clear();
             foreach (var item in window.QuotesPage.QuotesList.Items.Cast<object>().Take(2)) window.QuotesPage.QuotesList.SelectedItems.Add(item);
             SaveWindow(window, Path.Combine(folder, $"quotes-{themeName}-chosen.png"));
@@ -615,6 +624,9 @@ internal static class CardSnapshots
             return window;
         }
 
+        void Click(MainWindow window, int tile) => window.HomePage.Recent.Children[tile].RaiseEvent(
+            new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
         void Save(MainWindow window, string name, int width = 2048, int height = 1152)
         {
             var file = Path.Combine(folder, $"home-a-{name}.png");
@@ -635,6 +647,11 @@ internal static class CardSnapshots
             theme.Apply(themeName);
             var window = Open(full);
             Save(window, themeName);
+            Click(window, 2);
+            Save(window, themeName + "-clicked"); // the third of the row on view, marked
+            Click(window, 5); // one without a frame: its place stays
+            Save(window, themeName + "-clicked-no-frame");
+            Click(window, 0);
             Save(window, themeName + "-maximized", 2048, 1104); // over the taskbar
             Save(window, themeName + "-1600", 1600, 1000);
             Save(window, themeName + "-1100", 1100, 700);
@@ -677,6 +694,9 @@ internal static class CardSnapshots
             theme.Apply(themeName);
             var window = Open(full);
             Save(window, themeName + "-translate");
+            Click(window, 1);
+            Save(window, themeName + "-translate-clicked");
+            Click(window, 0);
             Save(window, themeName + "-translate-1100", 1100, 1900);
             window.Close();
         }

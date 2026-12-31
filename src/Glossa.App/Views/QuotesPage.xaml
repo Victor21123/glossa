@@ -81,7 +81,16 @@
                                 </Canvas>
                             </Viewbox>
                         </Grid>
-                        <TextBlock Text="{Binding Summary}" FontSize="13" Foreground="{DynamicResource Faint}" HorizontalAlignment="Right" Margin="0,10,0,0" />
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontSize="13" Foreground="{DynamicResource Faint}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox ItemsSource="{Binding Source={x:Static vm:QuotesViewModel.Sorts}}" SelectedItem="{Binding Sort}"
+                                          Width="190" MinHeight="32" FontSize="13" AutomationProperties.Name="Порядок" />
+                                <ComboBox ItemsSource="{Binding Source={x:Static vm:QuotesViewModel.Periods}}" SelectedItem="{Binding Period}"
+                                          Width="150" MinHeight="32" FontSize="13" Margin="8,0,0,0" AutomationProperties.Name="Период" />
+                            </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
                 <!-- Several chosen: what can be done to all of them at once. -->
@@ -130,6 +139,8 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock Style="{StaticResource Note}" Margin="28,24" FontSize="14" TextWrapping="Wrap" Text="Ничего не нашлось."
+                               Visibility="{Binding NothingFound, Converter={StaticResource BoolToVis}}" />
                     <TextBlock x:Name="EmptyList" Style="{StaticResource Note}" Margin="28,24" FontSize="14" TextWrapping="Wrap"
                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
                                Text='Цитат пока нет. В режиме "Только перевод" сюда попадает каждая переведённая реплика и зона, а в живом переводе - субтитр по Alt+S.' />
