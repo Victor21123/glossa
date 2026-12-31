@@ -153,7 +153,7 @@ public sealed class SettingsViewModel : ObservableObject
     public bool IsTranslatePurpose => S.Purpose == "translate";
 
     public string PurposeNote => $"Словарь и учёба: {S.Hotkey} открывает карточку слова, слово попадает в словарь. Только перевод: " +
-                                 "Glossa переводит текст из игры и ничего не сохраняет - для тех, кому нужен просто перевод.";
+                                 "Glossa переводит реплики целиком, они попадают в цитаты - для тех, кому нужен просто перевод.";
 
     /// <summary>zone, screen or live: how «Только перевод» translates.</summary>
     public string TranslateMode

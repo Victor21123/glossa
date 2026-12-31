@@ -21,7 +21,7 @@ using HighlightPart = Glossa.Core.Text.HighlightPart;
 
 namespace Glossa.App.Views;
 
-/// <summary>«Главная»: the last scene and the last words, the AI, study, the days with Glossa and the companion's place.</summary>
+/// <summary>«Главная»: the last scene and the last translations, the AI, study, the days with Glossa and the companion's place.</summary>
 public partial class HomePage : UserControl
 {
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
@@ -42,13 +42,16 @@ public partial class HomePage : UserControl
 
     public HomePage() => InitializeComponent();
 
-    /// <summary>«Все N слов», «Открыть словарь»: the dictionary (its quotes in «Только перевод»).</summary>
+    /// <summary>«Все N слов», «Открыть словарь»: the dictionary's words.</summary>
     public event Action? OpenWords;
+
+    /// <summary>«Все N цитат»: the dictionary's quotes.</summary>
+    public event Action? OpenQuotes;
 
     /// <summary>The scene's word or a recent one: the dictionary opens on it (its id).</summary>
     public event Action<string>? OpenWord;
 
-    /// <summary>«Только перевод»: the scene's line or a recent one, the quotes open on it (its id).</summary>
+    /// <summary>The scene's line or a recent one: the quotes open on it (its id).</summary>
     public event Action<string>? OpenQuote;
 
     /// <summary>«Настройки ИИ», «Сменить режим»: a section of Настройки (its key).</summary>
@@ -152,7 +155,7 @@ public partial class HomePage : UserControl
         var now = DateTime.UtcNow;
         RefreshAi();
 
-        // «Только перевод» has no words or study: its scenes and figures are the lines translated.
+        // «Только перевод» has no study; the last translations and the figures are the same in every mode.
         var translate = services.Settings.Purpose == "translate";
         FillCall(translate);
         StudyPanel.Visibility = Shown(!translate);
@@ -175,24 +178,20 @@ public partial class HomePage : UserControl
         FillHeat(activity, series, day, goal);
 
         _used.Clear();
-        IReadOnlyList<(string Name, int Count)> languages;
-        if (translate)
-        {
-            var quotes = services.Library.ListQuotes();
-            TotalLabel.Text = "Переводов всего";
-            Total.Text = activity.Sum(d => d.Translations).ToString("N0", Russian);
-            languages = quotes.GroupBy(q => q.Language).Select(g => (LanguageName(g.Key), g.Count())).OrderByDescending(x => x.Item2).ToList();
-            FillQuotes(quotes);
-        }
-        else
-        {
-            var words = services.Library.List();
-            var stats = LibraryStats.Of(words, now, GameName);
-            TotalLabel.Text = "Поисков всего";
-            Total.Text = stats.Lookups.ToString("N0", Russian);
-            languages = stats.Languages.Select(l => (LanguageName(l.Language), l.Count)).ToList();
-            FillWords(words, stats);
-        }
+        var words = services.Library.List();
+        var quotes = services.Library.ListQuotes();
+        var stats = LibraryStats.Of(words, now, GameName);
+        TotalLookups.Text = stats.Lookups.ToString("N0", Russian);
+        TotalLines.Text = activity.Sum(d => d.Translations).ToString("N0", Russian);
+        var languages = stats.Languages.Concat(quotes.GroupBy(q => q.Language).Select(g => (Language: g.Key, Count: g.Count())))
+            .GroupBy(l => l.Language).Select(g => (Name: LanguageName(g.Key), Count: g.Sum(l => l.Count)))
+            .OrderByDescending(l => l.Count).ToList();
+        AllWords.Content = words.Count == 1 ? "Открыть словарь" : $"Все {words.Count.ToString("N0", Russian)} {Plural(words.Count, "слово", "слова", "слов")}";
+        AllWords.ToolTip = stats.AddedThisWeek > 0 ? $"+{stats.AddedThisWeek} за неделю" : "за неделю новых нет";
+        AllWords.Visibility = Shown(words.Count > 0);
+        AllQuotes.Content = quotes.Count == 1 ? "Открыть цитаты" : $"Все {quotes.Count.ToString("N0", Russian)} {Plural(quotes.Count, "цитата", "цитаты", "цитат")}";
+        AllQuotes.Visibility = Shown(quotes.Count > 0);
+        FillRecent(words, quotes, translate);
         LanguagesPanel.Visibility = Shown(languages.Count > 0);
         Bars(Languages, languages);
         foreach (var old in _frames.Keys.Where(k => !_used.Contains(k)).ToList()) _frames.Remove(old);
@@ -637,7 +636,6 @@ public partial class HomePage : UserControl
         AiDot.SetResourceReference(Shape.FillProperty, loaded || api is not null ? "Good" : "Side");
         AiDot.SetResourceReference(Shape.StrokeProperty, loaded || api is not null ? "Good" : "Muted");
 
-        AiLastLabel.Text = s.Purpose == "translate" ? "Последний перевод" : "Последний поиск";
         var last = services.RecentLookups.FirstOrDefault();
         AiLast.Text = last is null ? "ещё не было"
             : (last.AiSeconds is { } seconds ? string.Format(Russian, "{0:0.0} с, ", seconds) : last.Ok ? "" : "не вышел, ") + When(last.At);
@@ -707,7 +705,7 @@ public partial class HomePage : UserControl
         CallNote.ToolTip = translate ? (DataContext as SettingsViewModel)?.TranslateModeNote : null;
     }
 
-    // ---- The last scene and the last words ----
+    // ---- The last scene and the last translations ----
 
     private string? _sceneId;
     private string? _scenePath;
@@ -726,13 +724,19 @@ public partial class HomePage : UserControl
     /// The scene is the one clicked, else the newest with a frame, else the newest. The row under it holds the last ones, the
     /// scene among them and marked, and stays as it is while the user goes through it.
     /// </summary>
-    private T? PickScene<T>(IReadOnlyList<T> recent, Func<T, string> id, Func<T, string?> frame) where T : class
+    private RecentScene? PickScene(IReadOnlyList<RecentScene> recent)
     {
-        var newest = recent.Count > 0 ? id(recent[0]) : null;
+        var newest = recent.Count > 0 ? recent[0].Id : null;
         if (newest != _newest) (_newest, _chosen) = (newest, null);
-        _framed = recent.Take(FilmLength).Any(x => File.Exists(frame(x)));
-        return recent.Take(FilmLength).FirstOrDefault(x => id(x) == _chosen)
-               ?? recent.FirstOrDefault(x => File.Exists(frame(x))) ?? recent.FirstOrDefault();
+        _framed = recent.Take(FilmLength).Any(x => File.Exists(x.ShotPath));
+        return recent.Take(FilmLength).FirstOrDefault(x => x.Id == _chosen)
+               ?? recent.FirstOrDefault(x => File.Exists(x.ShotPath)) ?? recent.FirstOrDefault();
+    }
+
+    /// <summary>One of the last translations on the page: a word or a line.</summary>
+    private sealed record RecentScene(string Id, WordEntry? Word, QuoteEntry? Line)
+    {
+        public string? ShotPath => Word is { } w ? w.ShotPath : Line?.ShotPath;
     }
 
     private const int FilmLength = 6;
@@ -747,23 +751,34 @@ public partial class HomePage : UserControl
         if (focused >= 0 && focused < Recent.Children.Count) Recent.Children[focused].Focus(); // the row was built anew
     }
 
-    /// <summary>The scene and the row of words.</summary>
-    private void FillWords(IReadOnlyList<SavedWord> words, LibraryStats stats)
+    /// <summary>The scene and the row: words and lines together, the same whatever Alt+Q does now.</summary>
+    private void FillRecent(IReadOnlyList<SavedWord> words, IReadOnlyList<Quote> quotes, bool translate)
     {
-        var recent = words.OrderByDescending(w => w.LastSeenUtc).Select(w => new WordEntry(w, GameName)).ToList();
-        var scene = PickScene(recent, w => w.Word.Id, w => w.ShotPath);
-        ShowPanels(scene is null ? EmptyPanel : WordPanel, scene is null ? null : scene.Word.Id, quote: false);
-        FilmTitle.Text = "Последние слова";
-        AllLink.Content = words.Count == 1 ? "Открыть словарь" : $"Все {words.Count.ToString("N0", Russian)} {Plural(words.Count, "слово", "слова", "слов")}";
-        AllLink.ToolTip = stats.AddedThisWeek > 0 ? $"+{stats.AddedThisWeek} за неделю" : "за неделю новых нет";
-        _film = recent.Take(FilmLength).Select(w => (Func<Button>)(() => WordShot(w))).ToList();
+        var recent = RecentTranslation.Of(words, quotes).Select(r => r.Word is { } w
+            ? new RecentScene(r.Id, new WordEntry(w, GameName), null)
+            : new RecentScene(r.Id, null, new QuoteEntry(r.Quote!, GameName(r.Quote!.AppExe, r.Quote.WindowTitle)))).ToList();
+        var scene = PickScene(recent);
+        _sceneId = scene?.Id;
+        _sceneIsQuote = scene?.Line is not null;
+        foreach (var panel in new[] { WordPanel, QuotePanel, EmptyPanel })
+            panel.Visibility = Shown(panel == (scene is null ? EmptyPanel : _sceneIsQuote ? QuotePanel : WordPanel));
+        Film.Visibility = Shown(scene is not null);
+        _film = recent.Take(FilmLength).Select(r => (Func<Button>)(() => r.Word is { } w ? WordShot(w) : QuoteShot(r.Line!))).ToList();
         FillFilm();
-        if (scene is null)
+        if (scene?.Word is { } word) ShowWord(word);
+        else if (scene?.Line is { } line) ShowLine(line);
+        else
         {
-            EmptyNote.Text = $"Наведи курсор на слово в игре и нажми {Settings.KeyCaps.Display(_services!.Settings.Hotkey)} - слово попадёт сюда.";
+            var key = Settings.KeyCaps.Display(_services!.Settings.Hotkey);
+            EmptyNote.Text = !translate ? $"Наведи курсор на слово в игре и нажми {key} - слово попадёт сюда."
+                : _services.Settings.Quotes.Save ? $"Нажми {key} в игре - переведённые реплики попадут сюда."
+                : "Реплики не сохраняются: это выключено в настройках \"Словарь и Anki\".";
             ShowScene(null, null);
-            return;
         }
+    }
+
+    private void ShowWord(WordEntry scene)
+    {
         var fonts = UiFonts.For(scene.Word.Language);
         WordWhere.Text = Where(scene.Game, scene.Word.LastSeenUtc);
         SceneWord.Text = scene.Headword;
@@ -789,25 +804,8 @@ public partial class HomePage : UserControl
         ShowScene(scene.ShotPath, scene.WordBox);
     }
 
-    /// <summary>«Только перевод»: the same page of lines instead of words.</summary>
-    private void FillQuotes(IReadOnlyList<Quote> quotes)
+    private void ShowLine(QuoteEntry scene)
     {
-        var recent = quotes.Select(q => new QuoteEntry(q, GameName(q.AppExe, q.WindowTitle))).ToList(); // newest first
-        var scene = PickScene(recent, q => q.Quote.Id, q => q.ShotPath);
-        ShowPanels(scene is null ? EmptyPanel : QuotePanel, scene?.Quote.Id, quote: true);
-        FilmTitle.Text = "Последние реплики";
-        AllLink.Content = quotes.Count == 1 ? "Открыть цитаты" : $"Все {quotes.Count.ToString("N0", Russian)} {Plural(quotes.Count, "цитата", "цитаты", "цитат")}";
-        AllLink.ToolTip = null;
-        _film = recent.Take(FilmLength).Select(q => (Func<Button>)(() => QuoteShot(q))).ToList();
-        FillFilm();
-        if (scene is null)
-        {
-            EmptyNote.Text = _services!.Settings.Quotes.Save
-                ? $"Нажми {Settings.KeyCaps.Display(_services.Settings.Hotkey)} в игре - переведённые реплики попадут сюда."
-                : "Реплики не сохраняются: это выключено в настройках \"Словарь и Anki\".";
-            ShowScene(null, null);
-            return;
-        }
         QuoteWhere.Text = Where(scene.Game, scene.Quote.SeenUtc);
         QuoteTranslation.Text = scene.Translation;
         QuoteTranslation.Visibility = Shown(!string.IsNullOrWhiteSpace(scene.Translation));
@@ -815,13 +813,6 @@ public partial class HomePage : UserControl
         QuoteText.FontFamily = scene.TextFont;
         PlateText.Text = scene.Translation;
         ShowScene(scene.ShotPath, scene.Box);
-    }
-
-    private void ShowPanels(FrameworkElement shown, string? id, bool quote)
-    {
-        (_sceneId, _sceneIsQuote) = (id, quote);
-        foreach (var panel in new[] { WordPanel, QuotePanel, EmptyPanel }) panel.Visibility = Shown(panel == shown);
-        Film.Visibility = Shown(id is not null);
     }
 
     /// <summary>
@@ -840,7 +831,7 @@ public partial class HomePage : UserControl
         PlacePlate();
     }
 
-    /// <summary>The row of the last words: as many as the width shows, no more pictures are read.</summary>
+    /// <summary>The row of the last translations: as many as the width shows, no more pictures are read.</summary>
     private void FillFilm()
     {
         if (_columns == 0) return; // before the first layout: Fit fills it
@@ -963,7 +954,7 @@ public partial class HomePage : UserControl
 
     private void OnShotSized(object sender, SizeChangedEventArgs e) => PlacePlate();
 
-    /// <summary>«Только перевод»: the translation's plate under its line, over it at the bottom edge; no plate where it would hide the line.</summary>
+    /// <summary>A line on view: the translation's plate under its line, over it at the bottom edge; no plate where it would hide the line.</summary>
     private void PlacePlate()
     {
         Plate.Visibility = Visibility.Collapsed;
@@ -1317,6 +1308,8 @@ public partial class HomePage : UserControl
     private static Visibility Shown(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnOpenWords(object sender, RoutedEventArgs e) => OpenWords?.Invoke();
+
+    private void OnOpenQuotes(object sender, RoutedEventArgs e) => OpenQuotes?.Invoke();
 
     private void OnOpenStudy(object sender, RoutedEventArgs e) => OpenStudy?.Invoke();
 

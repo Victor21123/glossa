@@ -33,9 +33,6 @@ public partial class QuotesPage : UserControl
     /// <summary>The library changed (a quote kept, frames cleared in the settings).</summary>
     public void Reload() => _vm?.Reload();
 
-    /// <summary>In «Только перевод» «Словарь» holds only quotes: no switch to words.</summary>
-    public void ShowSwitch(bool visible) => ModeSwitch.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-
     public void FocusSearch()
     {
         SearchBox.Focus();

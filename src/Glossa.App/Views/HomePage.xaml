@@ -2,9 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="clr-namespace:Glossa.App.Views">
-    <!-- «Главная» (variant A "последняя сцена", 2026-12-31): the last scene with its word, the last words, the days and the
-         numbers; on the right how to call Glossa, the AI, study and the companion. In «Только перевод» the lines translated
-         stand in place of the words. A narrow window has one column: HomePage.Arrange moves the right blocks under the
+    <!-- «Главная» (variant A "последняя сцена", 2026-12-31): the last scene with its word or line, the last translations, the days and the
+         numbers; on the right how to call Glossa, the AI, study and the companion. Words and lines
+         stand in one row in every mode. A narrow window has one column: HomePage.Arrange moves the right blocks under the
          words. No settings here. Fills any window width. -->
     <UserControl.Resources>
         <Style x:Key="BlockTitle" TargetType="TextBlock">
@@ -95,7 +95,7 @@
                             <v:GameShot x:Name="Shot" Blank="{DynamicResource Well}" SizeChanged="OnShotSized" />
                             <TextBlock x:Name="NoShot" Text="Кадра нет" FontSize="15" Foreground="{DynamicResource Muted}" Visibility="Collapsed"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <!-- «Только перевод»: the translation on a plate at its line, as Glossa lays it over the game. -->
+                            <!-- A line: the translation on a plate at it, as Glossa lays it over the game. -->
                             <Canvas ClipToBounds="True" IsHitTestVisible="False">
                                 <Border x:Name="Plate" CornerRadius="5" BorderThickness="1" Padding="14,8" Background="{DynamicResource Surface}"
                                         BorderBrush="{DynamicResource Rule}" Visibility="Collapsed">
@@ -145,7 +145,7 @@
                         <TextBlock x:Name="SpeakNote" Style="{StaticResource Note}" Margin="0,8,0,0" Visibility="Collapsed" />
                     </StackPanel>
 
-                    <!-- «Только перевод»: the last line translated. -->
+                    <!-- A line translated. -->
                     <StackPanel x:Name="QuotePanel" Grid.Column="2" Visibility="Collapsed">
                         <TextBlock x:Name="QuoteWhere" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
                         <TextBlock x:Name="QuoteTranslation" FontSize="24" FontWeight="Bold" LineHeight="32" TextWrapping="Wrap" Margin="0,14,0,0" />
@@ -162,8 +162,11 @@
 
                 <StackPanel x:Name="Film" Margin="0,24,0,0">
                     <DockPanel Margin="0,0,0,12">
-                        <Button x:Name="AllLink" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" VerticalAlignment="Center" Click="OnOpenWords" />
-                        <TextBlock x:Name="FilmTitle" Text="Последние слова" FontSize="18" FontWeight="Bold" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="AllWords" Style="{StaticResource LinkButton}" Click="OnOpenWords" />
+                            <Button x:Name="AllQuotes" Style="{StaticResource LinkButton}" Margin="20,0,0,0" Click="OnOpenQuotes" />
+                        </StackPanel>
+                        <TextBlock x:Name="FilmTitle" Text="Последние переводы" FontSize="18" FontWeight="Bold" />
                     </DockPanel>
                     <UniformGrid x:Name="Recent" Rows="1" Columns="6" Margin="0,0,-20,0" />
                 </StackPanel>
@@ -200,6 +203,7 @@
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Text="Сегодня" Style="{StaticResource InfoName}" />
                             <TextBlock x:Name="TodayDone" Grid.Column="1" Style="{StaticResource InfoValue}" />
@@ -207,8 +211,10 @@
                             <TextBlock x:Name="Best" Grid.Row="1" Grid.Column="1" Style="{StaticResource InfoValue}" HorizontalAlignment="Right" />
                             <TextBlock Grid.Row="2" Text="Заморозок" Style="{StaticResource InfoName}" />
                             <TextBlock x:Name="Freezes" Grid.Row="2" Grid.Column="1" Style="{StaticResource InfoValue}" HorizontalAlignment="Right" />
-                            <TextBlock x:Name="TotalLabel" Grid.Row="3" Style="{StaticResource InfoName}" />
-                            <TextBlock x:Name="Total" Grid.Row="3" Grid.Column="1" Style="{StaticResource InfoValue}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Row="3" Text="Поисков слов" Style="{StaticResource InfoName}" />
+                            <TextBlock x:Name="TotalLookups" Grid.Row="3" Grid.Column="1" Style="{StaticResource InfoValue}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Row="4" Text="Переводов реплик" Style="{StaticResource InfoName}" />
+                            <TextBlock x:Name="TotalLines" Grid.Row="4" Grid.Column="1" Style="{StaticResource InfoValue}" HorizontalAlignment="Right" />
                         </Grid>
                     </StackPanel>
                     <StackPanel x:Name="LanguagesPanel" Grid.Column="4">
@@ -274,7 +280,7 @@
                                     </Grid.RowDefinitions>
                                     <TextBlock x:Name="AiLinkLabel" Text="Подключение" Style="{StaticResource InfoName}" />
                                     <TextBlock x:Name="AiLink" Grid.Column="1" Style="{StaticResource InfoValue}" />
-                                    <TextBlock x:Name="AiLastLabel" Grid.Row="1" Text="Последний поиск" Style="{StaticResource InfoName}" />
+                                    <TextBlock Grid.Row="1" Text="Последний перевод" Style="{StaticResource InfoName}" />
                                     <TextBlock x:Name="AiLast" Grid.Row="1" Grid.Column="1" Style="{StaticResource InfoValue}" />
                                     <TextBlock Grid.Row="2" Text="Видеопамять" Style="{StaticResource InfoName}" />
                                     <TextBlock x:Name="AiVram" Grid.Row="2" Grid.Column="1" Style="{StaticResource InfoValue}" />

@@ -37,11 +37,13 @@ public partial class MainWindow : Window
         SettingsPage.Attach(services, _library);
         Closing += (_, _) => SettingsPage.Flush();
         HomePage.Attach(services, SettingsPage.Model!);
-        HomePage.OpenWords += () => ShowTab(MainTab.Words);
+        _quotes = TranslateOnly; // where «Словарь» opens; the switch there leads to the rest
+        HomePage.OpenWords += () => ShowDictionary(quotes: false);
+        HomePage.OpenQuotes += () => ShowDictionary(quotes: true);
         HomePage.OpenWord += id =>
         {
             if (_library.Items.FirstOrDefault(w => w.Word.Id == id) is { } entry) _library.Selected = entry;
-            ShowTab(MainTab.Words);
+            ShowDictionary(quotes: false);
         };
         HomePage.OpenQuote += id =>
         {
@@ -128,24 +130,23 @@ public partial class MainWindow : Window
     public void ShowGameWords(string game)
     {
         _library.ShowGame(game);
-        ShowTab(MainTab.Words);
+        ShowDictionary(quotes: false);
     }
 
-    /// <summary>«Только перевод»: no words are saved, only the lines translated (quotes).</summary>
+    /// <summary>Alt+Q translates lines: no words are saved, only quotes.</summary>
     private bool TranslateOnly => _services.Settings.Purpose == "translate";
 
     /// <summary>«Словарь» shows the quotes rather than the words (the switch at the top of both).</summary>
     private bool _quotes;
 
     /// <summary>
-    /// «Только перевод» hides «Учёба»; its «Словарь» holds only the quotes, without the switch to words (decided
-    /// 2026-09-30).
+    /// «Только перевод» hides «Учёба». «Словарь» holds the words and the quotes in every mode (decided 2026-12-31: the
+    /// action of Alt+Q is one click in the tray menu now, and must not hide what was saved before).
     /// </summary>
     private void ApplyPurpose()
     {
         NavStudy.Visibility = TranslateOnly ? Visibility.Collapsed : Visibility.Visible;
         if (TranslateOnly && NavStudy.IsChecked == true) NavHome.IsChecked = true;
-        QuotesPage.ShowSwitch(!TranslateOnly);
         SettingsPage.SetSectionVisible("study", !TranslateOnly);
         OnNav(this, new RoutedEventArgs());
     }
@@ -166,7 +167,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Главная, Словарь (its quotes in «Только перевод»), Учёба (Главная in «Только перевод»), Настройки → Справочники, or
+    /// Главная, Словарь (its words or quotes, as last seen), Учёба (Главная in «Только перевод»), Настройки → Справочники, or
     /// Настройки at the section last open.
     /// </summary>
     public void ShowTab(MainTab tab)
@@ -198,7 +199,7 @@ public partial class MainWindow : Window
         var home = NavHome.IsChecked == true;
         var words = NavWords.IsChecked == true;
         var study = NavStudy.IsChecked == true;
-        var quotes = words && (_quotes || TranslateOnly);
+        var quotes = words && _quotes;
         HomePage.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
         WordsPage.Visibility = words && !quotes ? Visibility.Visible : Visibility.Collapsed;
         QuotesPage.Visibility = quotes ? Visibility.Visible : Visibility.Collapsed;
@@ -467,7 +468,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
         {
             NavWords.IsChecked = true;
-            if (_quotes || TranslateOnly) QuotesPage.FocusSearch();
+            if (_quotes) QuotesPage.FocusSearch();
             else
             {
                 SearchBox.Focus();
