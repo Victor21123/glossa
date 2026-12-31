@@ -63,6 +63,37 @@ internal static class CardSnapshots
                 Save(popup, Path.Combine(folder, $"{themeName}-custom-{name}.png"));
                 popup.Close();
             }
+            RenderMark(folder, theme, themeName);
+        }
+    }
+
+    /// <summary>The looked-up word marked in the game, in every accent (the marks lie on the lines of a drawn dialogue box).</summary>
+    private static void RenderMark(string folder, ThemeManager theme, string themeName)
+    {
+        const string line = "I'd reconsider the offer if I were you.", word = "reconsider";
+        foreach (var accent in Palettes.Accents)
+        {
+            var mark = new WordMark();
+            mark.ApplyLook(new PopupSettings { Accent = accent }, theme);
+            var box = SampleScene.WordBox([line], 0, word);
+            var at = WordMark.Around(new PixelRect(box.Left, box.Top, box.Right, box.Bottom));
+            var root = (FrameworkElement)mark.Content;
+            root.Measure(at.Size);
+            root.Arrange(new Rect(at.Size));
+            root.UpdateLayout();
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawDrawing(SampleScene.Draw([line]));
+                dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None }, null, at);
+            }
+            var bitmap = new RenderTargetBitmap((int)SampleScene.Width, (int)SampleScene.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = File.Create(Path.Combine(folder, $"{themeName}-mark-{accent}.png"));
+            png.Save(stream);
+            mark.Close();
         }
     }
 

@@ -25,6 +25,7 @@ public partial class LookupPopup : Window
     private PixelRect _anchor;
     private IntPtr _hwnd;
     private bool _mouseWasDown;
+    private WordMark? _mark;
 
     public event Action? SaveRequested;
     public event Action? SpeakRequested;
@@ -64,6 +65,9 @@ public partial class LookupPopup : Window
         // The game (or anything else) took the foreground back: the input closes, the card's keys return.
         Deactivated += (_, _) => EndCorrection(giveFocusBack: false);
         SizeChanged += (_, _) => { if (IsVisible) Place(); };
+        // The mark on the word goes with the card, however it closes.
+        IsVisibleChanged += (_, _) => { if (!IsVisible) MarkWord(null); };
+        Closed += (_, _) => _mark?.Close();
         _outsideClick.Tick += (_, _) => CheckOutsideClick();
     }
 
@@ -136,6 +140,9 @@ public partial class LookupPopup : Window
         var ex = Native.GetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE).ToInt64();
         Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE,
             new IntPtr(ex | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TOPMOST));
+        NoActivate.Keep(this, unless: () => _correcting);
+        _mark = new WordMark();
+        new WindowInteropHelper(_mark).EnsureHandle();
         SetHiddenFromCapture(true);
     }
 
@@ -145,11 +152,18 @@ public partial class LookupPopup : Window
     public bool Offscreen { get; set; }
 
     /// <summary>When hidden, the card is invisible to screen capture (and so to its own OCR and to recordings).</summary>
-    public void SetHiddenFromCapture(bool hidden) =>
+    public void SetHiddenFromCapture(bool hidden)
+    {
         Native.SetWindowDisplayAffinity(_hwnd, hidden ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
+        _mark?.SetHiddenFromCapture(hidden);
+    }
 
     /// <summary>Preset, theme, accent, text size and training mode from the settings.</summary>
-    public void ApplyLook(PopupSettings settings, ThemeManager theme) => Card.ApplyLook(settings, theme);
+    public void ApplyLook(PopupSettings settings, ThemeManager theme)
+    {
+        Card.ApplyLook(settings, theme);
+        _mark?.ApplyLook(settings, theme);
+    }
 
     /// <summary>
     /// The card goes to another monitor, at the word's spot carried over (a game the card takes out of exclusive full
@@ -160,17 +174,31 @@ public partial class LookupPopup : Window
     /// <summary>The card came on screen (it was hidden before).</summary>
     public event Action? Shown;
 
-    /// <summary>Shows the card below (or above) the word without activating it.</summary>
-    public void ShowNear(PixelRect wordBox)
+    /// <summary>
+    /// Shows the card below (or above) the word without activating it. <paramref name="mark"/>: the box is the looked-up
+    /// word's own, marked in the game while the card is open (not a point without text or a translated paragraph).
+    /// </summary>
+    public void ShowNear(PixelRect wordBox, bool mark = false)
     {
         _anchor = wordBox;
         var appearing = !IsVisible;
         if (appearing) Show();
         UpdateLayout();
         Place();
+        MarkWord(mark ? wordBox : null);
         _mouseWasDown = Native.IsKeyDown(Native.VK_LBUTTON);
         _outsideClick.Start();
         if (appearing && !Offscreen) Shown?.Invoke();
+    }
+
+    /// <summary>
+    /// The mark on the word in the game; null takes it away. None while the card is on another monitor: the game is in
+    /// exclusive full screen, and a window over it would knock it out - what the card moved away to avoid.
+    /// </summary>
+    public void MarkWord(PixelRect? word)
+    {
+        if (word is { } box && IsVisible && !Offscreen && Elsewhere is null) _mark?.ShowAt(box, _hwnd);
+        else if (_mark?.IsVisible == true) _mark.Hide();
     }
 
     /// <summary>Out of the next screenshot's way without closing (the lookup that takes it shows its own card).</summary>

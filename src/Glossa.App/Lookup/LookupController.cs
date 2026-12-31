@@ -562,7 +562,7 @@ public sealed class LookupController(
         // DeepSeek's has not been measured on game fonts yet, so its word is marked as well.
         var sightTrusted = s.CardEndpoint() is null && ModelCatalog.For(s.LocalAi.Profile)?.ReadsStylized == true;
         if (run.Seen && !sightTrusted) vm.SetRecognition(unsure: true, readFrom: null);
-        popup.ShowNear(hit.Box);
+        popup.ShowNear(hit.Box, mark: true);
         run.Card = sw.ElapsedMilliseconds;
         // A lookup counts once: the word corrected by hand (F2) is the same lookup shown again.
         if (page is not null) CountActivity(DayAction.Lookup, run.Context);
@@ -713,6 +713,7 @@ public sealed class LookupController(
                     }
                     pending.Hit = hit;
                     pending.Card = seed;
+                    popup.MarkWord(hit.Box); // the word read again may be longer or shorter
                     cacheKey = CacheKey();
                     if (Cached()) return;
                 }

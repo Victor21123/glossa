@@ -1,0 +1,11 @@
+<Window x:Class="Glossa.App.Views.WordMark"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False"
+        ShowActivated="False" ResizeMode="NoResize" Focusable="False" IsHitTestVisible="False">
+    <!-- The looked-up word marked in the game while its card is open: a see-through marker of the accent inside a ring,
+         2 px of the accent and 1 px of dark outside it, so the word is found on any scene (The Game Ring Rule). -->
+    <Border BorderThickness="1" BorderBrush="#B20D1014" CornerRadius="6">
+        <Border BorderThickness="2" BorderBrush="{DynamicResource MarkRing}" Background="{DynamicResource MarkFill}" CornerRadius="5" />
+    </Border>
+</Window>
