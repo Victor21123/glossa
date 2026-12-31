@@ -3,51 +3,39 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:theme="clr-namespace:Glossa.App.Theme">
-    <!-- Настройки → ИИ и модели (canvas «Настройки — ИИ и модели»). -->
+    <!-- Настройки -> ИИ и модели: first where the translation is made (a service or this PC), then only what that choice
+         needs; the rest is folded under "Тонкая настройка". OpenRouter, OpenAI and DeepSeek are equals. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
-        <!-- A local model: radio, name and note on the left, card time and video memory on the right. -->
-        <Style x:Key="ProfileTile" TargetType="ListBoxItem">
+        <Style x:Key="FieldCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- One of the two places a translation can come from. -->
+        <Style x:Key="PlaceChoice" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Margin" Value="0,0,0,8" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource Rule}" Background="Transparent"
-                                Padding="16,12">
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource Rule}" Background="Transparent" Padding="20,15">
                             <DockPanel>
-                                <Grid Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,14,0">
+                                <Grid Width="18" Height="18" VerticalAlignment="Top" Margin="0,4,14,0">
                                     <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
                                     <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Ink}" Visibility="Collapsed" />
                                 </Grid>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                                    <StackPanel Width="96">
-                                        <TextBlock Text="КАРТОЧКА" Style="{StaticResource StatLabel}" />
-                                        <TextBlock Text="{Binding Speed}" FontSize="15" />
-                                    </StackPanel>
-                                    <StackPanel Width="110">
-                                        <TextBlock Text="ВИДЕОПАМЯТЬ" Style="{StaticResource StatLabel}" />
-                                        <TextBlock Text="{Binding Vram}" FontSize="15" />
-                                    </StackPanel>
-                                </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Note}" FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                    <ContentControl Content="{Binding Missing}" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,4,0,0"
-                                                    Visibility="{Binding HasMissing, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="{Binding Progress}" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0"
-                                               Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}" />
-                                    <!-- The catalog models download by a button; «Своя модель» takes any GGUF file. -->
-                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                        <Button Content="Скачать" Click="OnDownload" Margin="0,0,8,0"
-                                                Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}" />
-                                        <Button Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelDownload" Margin="0,0,8,0"
-                                                Visibility="{Binding Downloading, Converter={StaticResource BoolToVis}}" />
-                                        <Button Content="Выбрать файл..." Click="OnPickModel"
-                                                Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}" />
-                                    </StackPanel>
+                                    <TextBlock Text="{TemplateBinding Content}" FontSize="18" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14" Margin="0,3,0,0"
+                                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -55,9 +43,274 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Band}" />
                             </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
+                            <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Surface}" />
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A service: its name and what it is for; the state on the right. -->
+        <Style x:Key="ServiceHead" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <DockPanel Background="Transparent">
+                            <Grid Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,14,0">
+                                <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
+                                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Ink}" Visibility="Collapsed" />
+                            </Grid>
+                            <StackPanel>
+                                <TextBlock x:Name="Title" Text="{TemplateBinding Content}" FontSize="16.5" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="13" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Title" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ServiceBox" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+
+        <!-- A label on the left, its field on the right; stacked fields keep one column of labels. -->
+        <Style x:Key="Field" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="32,14,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HeaderedContentControl">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Width="80" Text="{TemplateBinding Header}" FontSize="14" Margin="0,9,16,0" VerticalAlignment="Top"
+                                       Foreground="{DynamicResource Muted}" />
+                            <ContentPresenter />
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The closed list of models: the chosen one, the arrow; it opens in place, so nothing is covered. -->
+        <Style x:Key="PickerButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}"
+                                MinHeight="38" Padding="13,0">
+                            <DockPanel>
+                                <Path DockPanel.Dock="Right" Data="M0,0 L5,5 L10,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.6" VerticalAlignment="Center"
+                                      Margin="12,0,0,0" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModelItem" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" CornerRadius="6" Padding="13,9" Background="Transparent">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                <TextBlock Grid.Column="1" Text="{Binding Id}" FontSize="13.5" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="{Binding Note}" FontSize="13" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"
+                                           Margin="12,0,0,0" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Band}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Band}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Chosen}" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Well}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="Service">
+            <Border>
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource ServiceBox}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource Surface}" />
+                                <Setter Property="Padding" Value="18,14,18,20" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Right" Margin="16,3,0,0" VerticalAlignment="Top">
+                            <ContentControl Content="{Binding KeyState}" Style="{StaticResource OkText}" FontSize="13" Visibility="{Binding HasKey, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="нет ключа" FontSize="13" Foreground="{DynamicResource Muted}" Visibility="{Binding NoKey, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <RadioButton Style="{StaticResource ServiceHead}" GroupName="AiServices" Content="{Binding Name}" Tag="{Binding Note}"
+                                     IsChecked="{Binding IsOpen, Mode=OneWay}" Click="OnService" />
+                    </DockPanel>
+                    <StackPanel Visibility="{Binding IsOpen, Converter={StaticResource BoolToVis}}">
+                        <HeaderedContentControl Header="Ключ" Style="{StaticResource Field}">
+                            <StackPanel>
+                                <DockPanel Visibility="{Binding ShowsKey, Converter={StaticResource BoolToVis}}">
+                                    <Button DockPanel.Dock="Right" Content="Удалить" Style="{StaticResource GhostButton}" Click="OnForgetKey" Margin="4,0,0,0" />
+                                    <Button DockPanel.Dock="Right" Content="Заменить" Click="OnReplaceKey" Margin="10,0,0,0" />
+                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}" MinHeight="38"
+                                            Padding="13,0">
+                                        <TextBlock Text="••••••••••••••••••••" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}" />
+                                    </Border>
+                                </DockPanel>
+                                <StackPanel Visibility="{Binding AsksKey, Converter={StaticResource BoolToVis}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnKeepKey" Margin="4,0,0,0"
+                                                Visibility="{Binding HasKey, Converter={StaticResource BoolToVis}}" />
+                                        <Button DockPanel.Dock="Right" Content="{Binding ConnectLabel}" Style="{StaticResource PrimaryButton}" Click="OnConnect"
+                                                IsEnabled="{Binding CanConnect}" Margin="10,0,0,0" />
+                                        <Grid>
+                                            <PasswordBox Background="{DynamicResource Page}" KeyDown="OnKeyFieldKeyDown" PasswordChanged="OnServiceKeyTyped"
+                                                         AutomationProperties.Name="Ключ API" />
+                                            <TextBlock Text="{Binding KeyHint}" Margin="14,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"
+                                                       IsHitTestVisible="False" Visibility="{Binding NoKeyTyped, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </DockPanel>
+                                    <Button Content="Где взять ключ" HorizontalAlignment="Left" Click="OnKeysPage" Margin="0,10,0,0" />
+                                </StackPanel>
+                                <ContentControl Content="{Binding Ok}" Style="{StaticResource OkText}" FontSize="13" Margin="0,10,0,0"
+                                                Visibility="{Binding HasOk, Converter={StaticResource BoolToVis}}" />
+                                <ContentControl Content="{Binding Warn}" Style="{StaticResource WarnText}" FontSize="13" Margin="0,10,0,0"
+                                                Visibility="{Binding HasWarn, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Header="Модель" Style="{StaticResource Field}" Visibility="{Binding HasKey, Converter={StaticResource BoolToVis}}">
+                            <Grid>
+                                <Button Style="{StaticResource PickerButton}" Click="OnOpenModels" Visibility="{Binding ShowsModel, Converter={StaticResource BoolToVis}}"
+                                        AutomationProperties.Name="Выбрать модель">
+                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding ModelTitle, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run
+                                            Text="{Binding ModelId, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                    </TextBlock>
+                                </Button>
+                                <Border CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}" Padding="8"
+                                        Visibility="{Binding PicksModel, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" theme:Hint.Text="Название модели" Margin="0,0,0,6"
+                                                 PreviewKeyDown="OnSearchKeyDown" AutomationProperties.Name="Поиск модели" />
+                                        <ListBox ItemsSource="{Binding Models}" ItemContainerStyle="{StaticResource ModelItem}" Background="Transparent" BorderThickness="0"
+                                                 MaxHeight="330" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="OnModelClick"
+                                                 KeyDown="OnModelKeyDown" VirtualizingPanel.ScrollUnit="Pixel" />
+                                        <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Content="{Binding AllLabel}" Click="OnAllModels" Margin="0,4,0,0"
+                                                Visibility="{Binding CanShowAll, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Text="{Binding ListNote}" Style="{StaticResource Note}" Margin="13,8,13,6"
+                                                   Visibility="{Binding HasListNote, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- A local model: radio, name and note; card time, accuracy, video memory; its file on the right. -->
+        <Style x:Key="ProfileTile" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Rule}" Background="Transparent" Padding="0,12" MinHeight="66">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="160" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="18" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource Ink}" Visibility="Collapsed" />
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Note}" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    <ContentControl Content="{Binding Trouble}" Style="{StaticResource WarnText}" FontSize="13" Margin="0,4,0,0"
+                                                    Visibility="{Binding HasTrouble, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Text="{Binding Progress}" FontSize="13" Foreground="{DynamicResource InkSoft}" Margin="0,4,0,0"
+                                               Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Speed}" FontSize="14.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="{Binding Accuracy}" FontSize="14.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="4" Text="{Binding Vram}" FontSize="14.5" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <ContentControl Content="скачана" Style="{StaticResource OkText}" FontSize="13" HorizontalAlignment="Right"
+                                                    Visibility="{Binding Downloaded, Converter={StaticResource BoolToVis}}" />
+                                    <Button Content="{Binding DownloadLabel}" Click="OnDownload" ToolTip="{Binding Entry.Page}" Visibility="{Binding CanDownload, Converter={StaticResource BoolToVis}}" />
+                                    <Button Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelDownload"
+                                            Visibility="{Binding Downloading, Converter={StaticResource BoolToVis}}" />
+                                    <Button Content="Выбрать файл" Click="OnPickModel" Visibility="{Binding IsCustom, Converter={StaticResource BoolToVis}}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
                                 <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
                             </Trigger>
@@ -67,81 +320,206 @@
             </Setter>
         </Style>
 
-        <Style x:Key="FieldCaption" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-            <Setter Property="Margin" Value="0,0,0,6" />
+        <!-- A row of the fine tuning: the name, what is set now (Tag), the settings themselves once unfolded. -->
+        <Style x:Key="FineRow" TargetType="Expander">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" Cursor="Hand"
+                                              Foreground="{DynamicResource Ink}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Grid Background="Transparent" MinHeight="50">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="230" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="24" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="Title" Text="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" FontSize="14.5"
+                                                           FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Expander}}" FontSize="14"
+                                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,8" />
+                                                <Path x:Name="Chevron" Grid.Column="2" Data="M0,0 L5,5 L0,10" Stroke="{DynamicResource Ink}" StrokeThickness="1.8"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Chevron" Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <RotateTransform Angle="90" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="Title" Property="TextDecorations" Value="Underline" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ContentPresenter x:Name="Body" Margin="0,4,0,22" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
-    <StackPanel>
-        <StackPanel Margin="0,0,0,22">
+    <Grid x:Name="Layout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="Gap" Width="56" />
+            <ColumnDefinition x:Name="SideColumn" Width="340" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
             <TextBlock Text="ИИ и модели" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Локальные модели работают на твоей видеокарте, DeepSeek - через интернет, по твоему ключу."
-                       Style="{StaticResource SectionDescription}" />
-        </StackPanel>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.6*" MaxWidth="1060" />
-                <ColumnDefinition Width="48" />
-                <ColumnDefinition Width="*" MinWidth="340" />
-            </Grid.ColumnDefinitions>
 
-            <Border Style="{StaticResource SettingRows}" VerticalAlignment="Top">
+            <Grid Margin="0,18,0,28">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <RadioButton x:Name="PlaceCloud" GroupName="AiPlace" Style="{StaticResource PlaceChoice}" Content="Через интернет" Click="OnPlace"
+                             Tag="Быстро, по твоему ключу. Видеокарта свободна для игры." />
+                <RadioButton x:Name="PlaceLocal" Grid.Column="2" GroupName="AiPlace" Style="{StaticResource PlaceChoice}" Content="Локальная модель" Click="OnPlace"
+                             Tag="Без интернета и бесплатно. Занимает видеопамять." />
+            </Grid>
+
+            <StackPanel x:Name="CloudPanel">
+                <TextBlock Text="Сервис" Style="{StaticResource Heading}" Margin="0,0,0,8" />
+                <ItemsControl x:Name="Services" ItemTemplate="{StaticResource Service}" Focusable="False" />
+                <Border x:Name="OtherBox" Style="{StaticResource ServiceBox}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="OtherState" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource Muted}" Margin="16,3,0,0" VerticalAlignment="Top" />
+                            <RadioButton x:Name="OtherHead" Style="{StaticResource ServiceHead}" GroupName="AiServices" Content="Другой сервис" Click="OnOther"
+                                         Tag="Anthropic, Gemini или свой адрес, совместимый с OpenAI" />
+                        </DockPanel>
+                        <StackPanel x:Name="OtherBody" Margin="32,16,0,0">
+                            <ItemsControl x:Name="EndpointList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}"
+                                                Padding="18,16" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="16" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="14" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="14" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="Название" Style="{StaticResource FieldCaption}" />
+                                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="Вид" Style="{StaticResource FieldCaption}" />
+                                                        <ComboBox MinHeight="38" SelectedValuePath="Tag" SelectedValue="{Binding KindKey}">
+                                                            <ComboBoxItem Content="OpenAI-совместимый" Tag="OpenAiCompatible" />
+                                                            <ComboBoxItem Content="Anthropic (Claude)" Tag="Anthropic" />
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2">
+                                                        <TextBlock Text="Адрес API" Style="{StaticResource FieldCaption}" />
+                                                        <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=LostFocus}" theme:Hint.Text="для OpenAI-совместимых - до /v1" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                                        <TextBlock Text="Модель" Style="{StaticResource FieldCaption}" />
+                                                        <TextBox Text="{Binding Model, UpdateSourceTrigger=LostFocus}" theme:Hint.Text="{Binding ModelHint}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="4">
+                                                        <TextBlock Text="Ключ" Style="{StaticResource FieldCaption}" />
+                                                        <PasswordBox PasswordChanged="OnKeyTyped" LostFocus="OnKeyDone" />
+                                                        <ContentControl Content="ключ сохранён" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,6,0,0"
+                                                                        Visibility="{Binding HasKey, Converter={StaticResource BoolToVis}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="4" Grid.Column="2">
+                                                        <TextBlock Text="Ответ в JSON" Style="{StaticResource FieldCaption}" />
+                                                        <ComboBox MinHeight="38" SelectedValuePath="Tag" SelectedValue="{Binding StructuredKey}">
+                                                            <ComboBoxItem Content="по схеме (json_schema)" Tag="JsonSchema" />
+                                                            <ComboBoxItem Content="json_object, схема в запросе" Tag="JsonObject" />
+                                                            <ComboBoxItem Content="только в тексте запроса" Tag="PromptOnly" />
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <DockPanel Margin="0,16,0,0">
+                                                    <Button DockPanel.Dock="Left" Content="Переводить этим" Click="OnUseEndpoint" Margin="0,0,8,0"
+                                                            Visibility="{Binding Idle, Converter={StaticResource BoolToVis}}" />
+                                                    <Button DockPanel.Dock="Left" Content="Проверить" Click="OnTestEndpoint" />
+                                                    <Button DockPanel.Dock="Right" Content="Удалить" Style="{StaticResource GhostButton}" Click="OnRemoveEndpoint" />
+                                                    <TextBlock Text="{Binding Status}" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,12,0" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel x:Name="Providers">
+                                <TextBlock Text="Добавить:" Style="{StaticResource Note}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,10,8" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Note}" Margin="18,12,18,0" MaxWidth="800" HorizontalAlignment="Left"
+                           Text="В сервис уходят слово, реплика и название окна игры. Если слово не прочиталось - ещё и кусочек экрана вокруг него. Ключ хранится зашифрованным, только на этом ПК." />
+            </StackPanel>
+
+            <StackPanel x:Name="LocalPanel">
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="160" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="2" Text="Карточка" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Grid.Column="3" Text="Точность" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Grid.Column="4" Text="Видеопамять" FontSize="13" Foreground="{DynamicResource Muted}" />
+                </Grid>
+                <ListBox x:Name="Profiles" SelectedValuePath="Key" SelectedValue="{Binding AiProfile}" ItemContainerStyle="{StaticResource ProfileTile}">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ItemsPresenter />
+                        </ControlTemplate>
+                    </ListBox.Template>
+                </ListBox>
+            </StackPanel>
+
+            <TextBlock Text="Тонкая настройка" Style="{StaticResource Heading}" Margin="0,32,0,12" />
+            <Border Style="{StaticResource SettingRows}">
                 <StackPanel>
-                    <!-- DeepSeek: a key and nothing else to fill in; any other service is under «Своё API». -->
-                    <HeaderedContentControl Header="DeepSeek" Tag="перевод через интернет, видеокарта свободна" Style="{StaticResource SettingRowTop}">
+                    <Expander x:Name="LineRow" Header="Перевод реплики" Style="{StaticResource FineRow}">
                         <StackPanel>
-                            <StackPanel x:Name="DeepSeekChoice" Margin="0,0,0,12">
-                                <ListBox x:Name="DeepSeekEngine" Style="{StaticResource Segmented}" SelectedValuePath="Tag" HorizontalAlignment="Left"
-                                         SelectionChanged="OnDeepSeekEngine">
-                                    <ListBoxItem Content="Переводит DeepSeek" Tag="deepseek" />
-                                    <ListBoxItem Content="Переводит локальная модель" Tag="local" />
-                                </ListBox>
-                            </StackPanel>
-                            <TextBlock x:Name="DeepSeekKeyCaption" Text="КЛЮЧ API" Style="{StaticResource FieldCaption}" />
-                            <DockPanel>
-                                <Button x:Name="DeepSeekConnect" DockPanel.Dock="Right" Content="Подключить" Style="{StaticResource PrimaryButton}"
-                                        Click="OnDeepSeekConnect" Margin="10,0,0,0" />
-                                <PasswordBox x:Name="DeepSeekKey" Padding="11,4" KeyDown="OnDeepSeekKeyDown" AutomationProperties.Name="Ключ API DeepSeek" />
-                            </DockPanel>
-                            <ContentControl x:Name="DeepSeekOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" Visibility="Collapsed" />
-                            <ContentControl x:Name="DeepSeekWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" Visibility="Collapsed" />
-                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,10,0,0"
-                                       Text="Ключ хранится зашифрованным, только на этом ПК. В DeepSeek уходят слово, реплика и название окна игры, а если слово не прочиталось - ещё и кусочек экрана вокруг него." />
-                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                <Button Content="Где взять ключ" Click="OnDeepSeekSite" Margin="0,0,8,0" />
-                                <Button x:Name="DeepSeekForget" Content="Удалить ключ" Style="{StaticResource GhostButton}" Click="OnDeepSeekForget" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="Реплику может переводить другая модель, чем пишет карточку слова." />
+                            <ComboBox Width="320" HorizontalAlignment="Left" ItemsSource="{Binding LineEngines}" SelectedValuePath="Key" SelectedValue="{Binding TranslatorEngine}" />
                         </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Локальная модель" Tag="карточка и перевод реплики" Style="{StaticResource SettingRowTop}">
-                        <ListBox x:Name="Profiles" SelectedValuePath="Key" SelectedValue="{Binding AiProfile}"
-                                 ItemContainerStyle="{StaticResource ProfileTile}" Margin="0,0,0,-8">
-                            <ListBox.Template>
-                                <ControlTemplate TargetType="ListBox">
-                                    <ItemsPresenter />
-                                </ControlTemplate>
-                            </ListBox.Template>
-                        </ListBox>
-                    </HeaderedContentControl>
-
-                    <!-- llama.cpp: the official build for this card, downloaded by a button like the models. -->
-                    <HeaderedContentControl Header="Движок" Tag="llama.cpp - запускает локальную модель" Style="{StaticResource SettingRowTop}">
+                    </Expander>
+                    <Expander x:Name="MemoryRow" Header="Видеопамять" Style="{StaticResource FineRow}">
                         <StackPanel>
-                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Runtime}" HorizontalAlignment="Left">
-                                <ListBoxItem Content="NVIDIA (CUDA)" Tag="cuda" />
-                                <ListBoxItem Content="Любая видеокарта (Vulkan)" Tag="vulkan" />
-                            </ListBox>
-                            <ContentControl x:Name="RuntimeOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <ContentControl x:Name="RuntimeWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <TextBlock x:Name="RuntimeProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button x:Name="RuntimeDownload" Content="Скачать" Click="OnDownloadRuntime" Margin="0,0,8,0" />
-                                <Button x:Name="RuntimeCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelRuntime" />
-                            </StackPanel>
-                        </StackPanel>
-                    </HeaderedContentControl>
-
                     <HeaderedContentControl Header="Режим" Tag="сколько видеопамяти отдать ИИ" Style="{StaticResource SettingRowTop}">
                         <StackPanel>
                             <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding AiMode}">
@@ -180,10 +558,24 @@
                                        Text="первый поиск после выгрузки загружает модель 5-10 с" />
                         </StackPanel>
                     </HeaderedContentControl>
-
-                    <!-- The eyes: a small model that reads stylized text (neon menus) for the models whose own sight cannot. -->
-                    <HeaderedContentControl x:Name="EyesRow" Header="Глаза" Tag="читают текст по картинке, когда распознавание его не нашло"
-                                            Style="{StaticResource SettingRowTop}">
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="RuntimeRow" Header="Движок" Style="{StaticResource FineRow}">
+                        <StackPanel>
+                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Runtime}" HorizontalAlignment="Left">
+                                <ListBoxItem Content="NVIDIA (CUDA)" Tag="cuda" />
+                                <ListBoxItem Content="Любая видеокарта (Vulkan)" Tag="vulkan" />
+                            </ListBox>
+                            <ContentControl x:Name="RuntimeOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
+                            <ContentControl x:Name="RuntimeWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
+                            <TextBlock x:Name="RuntimeProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="RuntimeDownload" Content="Скачать" Click="OnDownloadRuntime" Margin="0,0,8,0" />
+                                <Button x:Name="RuntimeCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelRuntime" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="EyesRow" Header="Чтение надписей с картинки" Style="{StaticResource FineRow}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,10"
                                        Text="Маленькая модель Qwen3-VL 4B для неона и стилизованных надписей. Нужна Gemma 4 12B, E4B и своей модели; Gemma 4 26B читает такой текст сама." />
@@ -212,133 +604,58 @@
                                            Text="первое чтение после выгрузки загружает глаза несколько секунд" />
                             </StackPanel>
                         </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Своё API" Tag="ключи хранятся зашифрованными, только на этом ПК"
-                                            Style="{StaticResource SettingRowTop}">
-                        <StackPanel>
-                            <ItemsControl x:Name="EndpointList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Surface}"
-                                                Padding="18,16" Margin="0,0,0,12">
-                                            <StackPanel>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="16" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="14" />
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="14" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-                                                    <StackPanel>
-                                                        <TextBlock Text="НАЗВАНИЕ" Style="{StaticResource FieldCaption}" />
-                                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="2">
-                                                        <TextBlock Text="ВИД" Style="{StaticResource FieldCaption}" />
-                                                        <ComboBox MinHeight="38" SelectedValuePath="Tag" SelectedValue="{Binding KindKey}">
-                                                            <ComboBoxItem Content="OpenAI-совместимый" Tag="OpenAiCompatible" />
-                                                            <ComboBoxItem Content="Anthropic (Claude)" Tag="Anthropic" />
-                                                        </ComboBox>
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Row="2">
-                                                        <TextBlock Text="АДРЕС API" Style="{StaticResource FieldCaption}" />
-                                                        <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=LostFocus}" theme:Hint.Text="для OpenAI-совместимых - до /v1" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Row="2" Grid.Column="2">
-                                                        <TextBlock Text="МОДЕЛЬ" Style="{StaticResource FieldCaption}" />
-                                                        <TextBox Text="{Binding Model, UpdateSourceTrigger=LostFocus}" theme:Hint.Text="{Binding ModelHint}" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Row="4">
-                                                        <TextBlock Text="КЛЮЧ" Style="{StaticResource FieldCaption}" />
-                                                        <PasswordBox PasswordChanged="OnKeyTyped" LostFocus="OnKeyDone" />
-                                                        <ContentControl Content="ключ сохранён" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,6,0,0"
-                                                                        Visibility="{Binding HasKey, Converter={StaticResource BoolToVis}}" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Row="4" Grid.Column="2">
-                                                        <TextBlock Text="ОТВЕТ В JSON" Style="{StaticResource FieldCaption}" />
-                                                        <ComboBox MinHeight="38" SelectedValuePath="Tag" SelectedValue="{Binding StructuredKey}">
-                                                            <ComboBoxItem Content="по схеме (json_schema)" Tag="JsonSchema" />
-                                                            <ComboBoxItem Content="json_object, схема в запросе" Tag="JsonObject" />
-                                                            <ComboBoxItem Content="только в тексте запроса" Tag="PromptOnly" />
-                                                        </ComboBox>
-                                                    </StackPanel>
-                                                </Grid>
-                                                <DockPanel Margin="0,16,0,0">
-                                                    <Button DockPanel.Dock="Left" Content="Проверить" Click="OnTestEndpoint" />
-                                                    <Button DockPanel.Dock="Right" Content="Удалить" Style="{StaticResource GhostButton}" Click="OnRemoveEndpoint" />
-                                                    <TextBlock Text="{Binding Status}" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,12,0" />
-                                                </DockPanel>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock x:Name="NoEndpoints" Text="Не подключено." Style="{StaticResource Note}" FontSize="13.5" Margin="0,8,0,10" />
-                            <WrapPanel x:Name="Providers">
-                                <TextBlock Text="Добавить:" Style="{StaticResource Note}" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,10,8" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl x:Name="EnginesRow" Header="Кто работает" Tag="локальная модель или своё API" Style="{StaticResource SettingRowTop}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="КАРТОЧКА СЛОВА" Style="{StaticResource FieldCaption}" />
-                                <ComboBox ItemsSource="{Binding Engines}" SelectedValuePath="Key" SelectedValue="{Binding DictionaryEngine}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="ПЕРЕВОД РЕПЛИКИ" Style="{StaticResource FieldCaption}" />
-                                <ComboBox ItemsSource="{Binding LineEngines}" SelectedValuePath="Key" SelectedValue="{Binding TranslatorEngine}" />
-                            </StackPanel>
-                        </Grid>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Файлы" Tag="модели GGUF и llama.cpp; обычно менять не нужно" Style="{StaticResource SettingRowTop}">
+                    </Expander>
+                    <Expander x:Name="FilesRow" Header="Файлы" Style="{StaticResource FineRow}">
                         <StackPanel x:Name="Files">
-                            <TextBlock Text="СВОЙ LLAMA-SERVER.EXE" Style="{StaticResource FieldCaption}" />
+                            <TextBlock Text="Свой llama-server.exe" Style="{StaticResource FieldCaption}" />
                             <TextBox Text="{Binding LlamaServerPath, UpdateSourceTrigger=LostFocus}" FontFamily="Consolas" FontSize="13"
                                      theme:Hint.Text="пусто - скачанный движок" />
                         </StackPanel>
-                    </HeaderedContentControl>
+                    </Expander>
                 </StackPanel>
             </Border>
+        </StackPanel>
 
-            <Border Grid.Column="2" Style="{StaticResource SidePanel}">
-                <StackPanel>
-                    <TextBlock Text="СЕЙЧАС" Style="{StaticResource SectionCaption}" />
-                    <TextBlock x:Name="StateText" FontSize="17" FontWeight="SemiBold" Margin="0,10,0,14" TextWrapping="Wrap" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+        <Border x:Name="Side" Grid.Column="2" Style="{StaticResource SidePanel}">
+            <StackPanel>
+                <TextBlock Text="Сейчас" Style="{StaticResource Heading}" />
+                <DockPanel Margin="0,14,0,14">
+                    <Ellipse x:Name="StateDot" Width="9" Height="9" Margin="0,7,11,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="StateText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock x:Name="StateHelp" Style="{StaticResource Note}" FontSize="14" Margin="0,0,0,14" />
+                <Grid x:Name="Facts" Margin="0,0,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                </Grid>
+                <Button x:Name="TestButton" Content="Проверить перевод" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="OnTestModel" />
+                <TextBlock x:Name="TestNote" Style="{StaticResource Note}" Margin="0,10,0,0" />
+                <StackPanel x:Name="VramPanel" Margin="0,28,0,0">
+                    <TextBlock Text="Видеопамять" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,11" />
+                    <Border Height="22" CornerRadius="5" Background="{DynamicResource Well}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="VramUsed" />
+                                <ColumnDefinition x:Name="VramFree" />
+                            </Grid.ColumnDefinitions>
+                            <Border CornerRadius="5" Background="{DynamicResource Muted}" />
+                        </Grid>
+                    </Border>
+                    <DockPanel Margin="0,8,0,0">
+                        <StackPanel DockPanel.Dock="Right">
+                            <TextBlock x:Name="VramFreeText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Text="свободно" FontSize="13" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" />
+                        </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="СВОБОДНО VRAM" Style="{StaticResource StatLabel}" />
-                            <TextBlock x:Name="VramText" FontSize="16" />
+                            <TextBlock x:Name="VramUsedText" FontSize="14" FontWeight="SemiBold" />
+                            <TextBlock Text="занято" FontSize="13" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="ПОСЛЕДНИЙ ПОИСК" Style="{StaticResource StatLabel}" />
-                            <TextBlock x:Name="LastText" FontSize="16" />
-                        </StackPanel>
-                    </Grid>
-                    <Border Height="1" Background="{DynamicResource Rule}" Margin="0,18" />
-                    <Button x:Name="TestButton" Content="Проверить модель" HorizontalAlignment="Left" Click="OnTestModel" />
-                    <TextBlock x:Name="TestNote" Style="{StaticResource Note}" Margin="0,10,0,0"
-                               Text="Загрузит модель и переведёт пробную реплику, покажет время." />
+                    </DockPanel>
                 </StackPanel>
-            </Border>
-        </Grid>
-    </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
 </UserControl>

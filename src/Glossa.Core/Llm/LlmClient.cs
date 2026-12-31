@@ -206,6 +206,8 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
                 402 => "на счёте закончились деньги",
                 403 => "доступ закрыт: сервис не пускает из этой страны или ключу не разрешена эта модель",
                 404 => $"нет модели {Endpoint.Model}. Выбери другую: Настройки -> ИИ и модели",
+                // OpenAI says "no money" with the status of "too many requests".
+                429 when body.Contains("insufficient_quota", StringComparison.Ordinal) => "на счёте закончились деньги",
                 429 => "слишком много запросов, повтори через минуту",
                 >= 500 => $"сервис перегружен или не работает ({status}), повтори позже",
                 _ => null,

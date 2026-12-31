@@ -16,16 +16,20 @@ public partial class AiSection : UserControl
 {
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
-    /// <summary>Providers offered under «Добавить»: kind, address, a model to start from, how JSON is enforced.</summary>
+    /// <summary>What "Другой сервис" can start from: kind, address, a model, how JSON is enforced.</summary>
     private static readonly (string Name, LlmProviderKind Kind, string Url, string Model, StructuredOutputMode Mode)[] Presets =
     [
         ("Anthropic", LlmProviderKind.Anthropic, "https://api.anthropic.com", AnthropicLlmClient.SuggestedModels[0], StructuredOutputMode.JsonSchema),
-        ("OpenAI", LlmProviderKind.OpenAiCompatible, "https://api.openai.com/v1", "", StructuredOutputMode.JsonSchema),
-        ("OpenRouter", LlmProviderKind.OpenAiCompatible, "https://openrouter.ai/api/v1", "", StructuredOutputMode.JsonSchema),
         ("Gemini", LlmProviderKind.OpenAiCompatible, "https://generativelanguage.googleapis.com/v1beta/openai", "", StructuredOutputMode.JsonSchema),
         ("LM Studio", LlmProviderKind.OpenAiCompatible, "http://127.0.0.1:1234/v1", "", StructuredOutputMode.JsonSchema),
         ("Ollama", LlmProviderKind.OpenAiCompatible, "http://127.0.0.1:11434/v1", "", StructuredOutputMode.JsonSchema),
+        ("Свой адрес", LlmProviderKind.OpenAiCompatible, "", "", StructuredOutputMode.JsonSchema),
     ];
+
+    private readonly IReadOnlyList<CloudServiceEditor> _cloud;
+
+    /// <summary>The page shows the services (true) or the local models; who really translates is in the settings.</summary>
+    private bool _showsCloud;
 
     private readonly AppServices _services;
     private readonly SettingsViewModel _model;
@@ -40,10 +44,11 @@ public partial class AiSection : UserControl
         DataContext = model;
         _tiles = ProfileTile.For(services);
         Profiles.ItemsSource = _tiles;
-        foreach (var e in services.Settings.CustomEndpoints.Where(e => e != DeepSeekEndpoint)) _endpoints.Add(new EndpointEditor(e, services, model));
+        _cloud = CloudServices.All.Select(c => new CloudServiceEditor(c, services, model)).ToList();
+        Services.ItemsSource = _cloud;
+        foreach (var e in services.Settings.CustomEndpoints.Where(e => _cloud.All(c => c.Endpoint != e))) _endpoints.Add(new EndpointEditor(e, services, model));
         EndpointList.ItemsSource = _endpoints;
-        _endpoints.CollectionChanged += (_, _) => ShowEndpointState();
-        ShowEndpointState();
+        _showsCloud = services.Settings.CardEndpoint() is not null;
         foreach (var (preset, i) in Presets.Select((p, i) => (p, i)))
         {
             var add = new Button { Content = preset.Name, Margin = new Thickness(0, 0, 8, 8), Tag = i };
@@ -54,7 +59,9 @@ public partial class AiSection : UserControl
         ShowState();
         ShowRuntime();
         ShowEyes();
-        ShowDeepSeek();
+        RuntimeRow.IsExpanded = !_showsCloud && services.Settings.LocalAi.HasModel(services.Settings.LocalAi.Profile) && !services.Settings.LocalAi.HasRuntime();
+        ShowPlace();
+        Layout.SizeChanged += (_, e) => Arrange(e.NewSize.Width);
 
         _status.Tick += (_, _) =>
         {
@@ -76,7 +83,7 @@ public partial class AiSection : UserControl
             foreach (var t in _tiles) t.Refresh();
             ShowRuntime();
             ShowEyes();
-            ShowDeepSeek();
+            ShowPlace();
         };
         Unloaded += (_, _) =>
         {
@@ -97,143 +104,227 @@ public partial class AiSection : UserControl
         if (e.PropertyName is nameof(SettingsViewModel.Runtime) or nameof(SettingsViewModel.LlamaServerPath)) ShowRuntime();
         if (e.PropertyName is nameof(SettingsViewModel.EyesDevice) or nameof(SettingsViewModel.AiProfile) or nameof(SettingsViewModel.ModelsFolder))
             ShowEyes();
-        if (e.PropertyName is nameof(SettingsViewModel.DictionaryEngine) or nameof(SettingsViewModel.TranslatorEngine)) ShowDeepSeek();
+        if (e.PropertyName is nameof(SettingsViewModel.DictionaryEngine) or nameof(SettingsViewModel.TranslatorEngine)) ShowPlace();
+        ShowSummaries();
     }
 
-    // ---- DeepSeek ----
+    // ---- Who translates ----
 
-    /// <summary>The endpoint behind the DeepSeek row (the first one at their address), or null before a key was entered.</summary>
-    private CustomEndpoint? DeepSeekEndpoint => _services.Settings.CustomEndpoints.FirstOrDefault(e => e.IsDeepSeek);
+    /// <summary>The state panel goes under the settings when there is no room for it beside them.</summary>
+    private void Arrange(double width)
+    {
+        var beside = width >= 900;
+        Gap.Width = new GridLength(beside ? 56 : 0);
+        SideColumn.Width = new GridLength(beside ? 340 : 0);
+        Grid.SetColumn(Side, beside ? 2 : 0);
+        Grid.SetRow(Side, beside ? 0 : 1);
+        Side.Margin = new Thickness(0, beside ? 0 : 28, 0, 0);
+    }
 
-    private bool _showingDeepSeek;
+    /// <summary>The place, the open service and its state, as the settings have them.</summary>
+    private void ShowPlace()
+    {
+        var used = _services.Settings.CardEndpoint();
+        if (used is not null) _showsCloud = true;
+        PlaceCloud.IsChecked = _showsCloud;
+        PlaceLocal.IsChecked = !_showsCloud;
+        CloudPanel.Visibility = _showsCloud ? Visibility.Visible : Visibility.Collapsed;
+        LocalPanel.Visibility = MemoryRow.Visibility = RuntimeRow.Visibility = _showsCloud ? Visibility.Collapsed : Visibility.Visible;
+        if (used is not null) Open(_cloud.FirstOrDefault(c => c.Endpoint == used));
+        else if (_cloud.All(c => !c.IsOpen) && OtherHead.IsChecked != true) Open(_cloud[0]);
+        else Open(_cloud.FirstOrDefault(c => c.IsOpen));
+        ShowState();
+        ShowSummaries();
+    }
 
-    /// <summary>Without a key: the field. With one: who translates, and the field only replaces the key.</summary>
-    private void ShowDeepSeek()
+    /// <summary>Unfolds one service; null is "Другой сервис".</summary>
+    private void Open(CloudServiceEditor? service)
+    {
+        foreach (var c in _cloud) c.IsOpen = c == service;
+        var other = service is null;
+        OtherHead.IsChecked = other;
+        OtherBody.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
+        if (other) OtherBox.SetResourceReference(BackgroundProperty, "Surface");
+        else OtherBox.ClearValue(BackgroundProperty);
+        var ready = _endpoints.Count(e => e.Ready);
+        OtherState.Text = ready == 0 ? "не подключён" : string.Join(", ", _endpoints.Where(e => e.Ready).Select(e => e.Name));
+        foreach (var e in _endpoints) e.Refresh();
+    }
+
+    /// <summary>A place is a choice at once when it can translate; services without a key only show what they need.</summary>
+    private void OnPlace(object sender, RoutedEventArgs e)
+    {
+        _showsCloud = sender == PlaceCloud;
+        if (!_showsCloud) _model.UseEngine("local");
+        else if (_services.Settings.CardEndpoint() is null
+                 && (_cloud.FirstOrDefault(c => c.HasKey)?.Endpoint ?? _endpoints.FirstOrDefault(x => x.Ready)?.Endpoint) is { } ready)
+            _model.UseEngine(ready.Name);
+        _tested = false;
+        ShowPlace();
+    }
+
+    private void OnService(object sender, RoutedEventArgs e)
+    {
+        if (Editor(sender) is not { } service) return;
+        if (service.HasKey) _model.UseEngine(service.Endpoint!.Name);
+        _tested = false;
+        Open(service);
+        ShowState();
+        ShowSummaries();
+    }
+
+    private void OnOther(object sender, RoutedEventArgs e)
+    {
+        if (_endpoints.Count(x => x.Ready) == 1) _model.UseEngine(_endpoints.First(x => x.Ready).Name);
+        _tested = false;
+        Open(null);
+        ShowState();
+        ShowSummaries();
+    }
+
+    private void OnUseEndpoint(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not EndpointEditor editor) return;
+        _model.UseEngine(editor.Name);
+        _tested = false;
+        ShowPlace();
+    }
+
+    private static CloudServiceEditor? Editor(object sender) => (sender as FrameworkElement)?.DataContext as CloudServiceEditor;
+
+    private void OnServiceKeyTyped(object sender, RoutedEventArgs e)
+    {
+        if (Editor(sender) is { } service) service.PendingKey = ((PasswordBox)sender).Password;
+    }
+
+    private async void OnConnect(object sender, RoutedEventArgs e)
+    {
+        if (Editor(sender) is not { } service) return;
+        await service.ConnectAsync();
+        // A key that works is wanted for translating: that is what it was entered for.
+        if (service.Warn is null && service.HasKey)
+        {
+            ClearKeyField(service);
+            _model.UseEngine(service.Endpoint!.Name);
+        }
+        ShowPlace();
+    }
+
+    private void OnKeyFieldKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && Editor(sender) is { CanConnect: true }) OnConnect(sender, e);
+    }
+
+    private void OnReplaceKey(object sender, RoutedEventArgs e) => AskKey(Editor(sender), true);
+
+    private void OnKeepKey(object sender, RoutedEventArgs e) => AskKey(Editor(sender), false);
+
+    private void AskKey(CloudServiceEditor? service, bool replace)
+    {
+        if (service is null) return;
+        ClearKeyField(service);
+        service.AskKey(replace);
+    }
+
+    /// <summary>A PasswordBox cannot be bound, so a stored or dropped key has to be wiped from the field by hand.</summary>
+    private void ClearKeyField(CloudServiceEditor service)
+    {
+        if (Services.ItemContainerGenerator.ContainerFromItem(service) is { } row && Find(row) is { } box) box.Password = "";
+
+        static PasswordBox? Find(DependencyObject parent)
+        {
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if ((child as PasswordBox ?? Find(child)) is { } found) return found;
+            }
+            return null;
+        }
+    }
+
+    private void OnForgetKey(object sender, RoutedEventArgs e)
+    {
+        Editor(sender)?.Forget();
+        ShowPlace();
+    }
+
+    private void OnKeysPage(object sender, RoutedEventArgs e)
+    {
+        if (Editor(sender) is { } service) Process.Start(new ProcessStartInfo(service.Service.KeysPage) { UseShellExecute = true });
+    }
+
+    private void OnOpenModels(object sender, RoutedEventArgs e) => Editor(sender)?.OpenModels();
+
+    private async void OnAllModels(object sender, RoutedEventArgs e)
+    {
+        if (Editor(sender) is { } service) await service.ShowAllAsync();
+    }
+
+    private void OnModelClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is ModelChoice model) Pick(sender, model);
+    }
+
+    private void OnModelKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && sender is ListBox { SelectedItem: ModelChoice model }) Pick(sender, model);
+        else if (e.Key == System.Windows.Input.Key.Escape) Editor(sender)?.CloseModels();
+        else return;
+        e.Handled = true;
+    }
+
+    /// <summary>Enter takes the first of the found, or the typed name when there was no list to look in; Esc leaves the model as it was.</summary>
+    private void OnSearchKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && Editor(sender) is { } service && (service.Models.FirstOrDefault() ?? service.Typed) is { } first) Pick(sender, first);
+        else if (e.Key == System.Windows.Input.Key.Escape) Editor(sender)?.CloseModels();
+        else return;
+        e.Handled = true;
+    }
+
+    private void Pick(object sender, ModelChoice model)
+    {
+        Editor(sender)?.Pick(model);
+        _tested = false;
+        ShowState();
+        ShowSummaries();
+    }
+
+    /// <summary>What each folded row is set to now.</summary>
+    private void ShowSummaries()
     {
         var s = _services.Settings;
-        var ready = DeepSeekEndpoint is { } e && _services.Keys.Has(e.Name);
-        _showingDeepSeek = true;
-        DeepSeekEngine.SelectedValue = !ready ? null
-            : s.CardEndpoint() is { IsDeepSeek: true } && s.LineEndpoint() is { IsDeepSeek: true } ? "deepseek"
-            : s.CardEndpoint() is null && s.LineEndpoint() is null ? "local" : null; // mixed: chosen under «Кто работает»
-        _showingDeepSeek = false;
-        DeepSeekChoice.Visibility = DeepSeekForget.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
-        DeepSeekKeyCaption.Text = ready ? "НОВЫЙ КЛЮЧ, ЕСЛИ НУЖНО ЗАМЕНИТЬ" : "КЛЮЧ API";
-        DeepSeekConnect.Content = ready ? "Заменить" : "Подключить";
-        DeepSeekConnect.Style = (Style)FindResource(ready ? typeof(Button) : "PrimaryButton");
+        var ai = s.LocalAi;
+        LineRow.Tag = s.LineEndpoint() == s.CardEndpoint() ? "та же модель, что и карточка" : $"переводит {s.TranslatorEngine}";
+        var idle = ai.IdleUnloadMinutes switch { 0 => "без дела не выгружается", 60 => "без дела выгружается через час", var m => $"без дела выгружается через {m} минут" };
+        MemoryRow.Tag = ai.Mode switch
+        {
+            "off" => "ИИ выключен",
+            "lowvram" => $"Минимум: модель в основном в оперативной памяти, {idle}",
+            _ => string.Format(Russian, "Авто: игре остаётся {0:0.#} ГБ, {1}", ai.VramReserveMb / 1024.0, idle),
+        };
+        var entry = RuntimeCatalog.For(_model.Runtime) ?? RuntimeCatalog.Items[0];
+        RuntimeRow.Tag = ai.LlamaServerPath.Length > 0 ? "свой llama-server"
+            : File.Exists(entry.Server(DataPaths.Runtime)) ? $"{entry.Title}, llama.cpp {entry.Release}"
+            : "llama.cpp не скачан";
+        EyesRow.Tag = s.Performance.VisionReading == "off" ? "выключено в \"Нагрузке на ПК\""
+            : s.ReadsInCloud() ? "читает та же модель"
+            : s.CardEndpoint() is null && ModelCatalog.For(ai.Profile)?.ReadsStylized == true ? "читает Gemma 4 26B"
+            : s.Eyes.Device == "off" ? "выключено"
+            : ai.HasEyes() ? "читает Qwen3-VL 4B" : "не настроено: маленькая модель для надписей не скачана";
+        FilesRow.Tag = ai.ModelsFolderResolved();
     }
 
-    private void DeepSeekSays(string? ok, string? warn)
+    /// <summary>For the snapshots (--render-main): a service unfolded, its list open, a refused key.</summary>
+    internal CloudServiceEditor Preview(string service, bool cloud = true)
     {
-        DeepSeekOk.Content = ok;
-        DeepSeekOk.Visibility = ok is null ? Visibility.Collapsed : Visibility.Visible;
-        DeepSeekWarn.Content = warn;
-        DeepSeekWarn.Visibility = warn is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>
-    /// The key is tried on one line before it is kept: a wrong one never replaces a working one. The first good key also
-    /// hands the card and the lines to DeepSeek - that is what it was entered for.
-    /// </summary>
-    private async void OnDeepSeekConnect(object sender, RoutedEventArgs e)
-    {
-        var key = DeepSeekKey.Password.Trim();
-        if (key.Length == 0)
-        {
-            DeepSeekSays(null, "Вставь ключ в поле слева.");
-            return;
-        }
-        if (key.Any(c => c is <= ' ' or > '~'))
-        {
-            DeepSeekSays(null, "В ключе лишние знаки: скопируй его целиком, он начинается с sk-.");
-            return;
-        }
-        DeepSeekConnect.IsEnabled = false;
-        DeepSeekSays(null, null);
-        var label = DeepSeekConnect.Content;
-        DeepSeekConnect.Content = "Проверяю...";
-        try
-        {
-            var endpoint = DeepSeekEndpoint;
-            var trial = new LlmEndpoint(DeepSeek.Name, LlmProviderKind.OpenAiCompatible, endpoint?.BaseUrl ?? DeepSeek.BaseUrl,
-                endpoint?.Model ?? DeepSeek.Flash, key, StructuredOutputMode.JsonObject);
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var sw = Stopwatch.StartNew();
-            var reply = await new OpenAiCompatibleClient(_services.RemoteHttp, trial).CompleteAsync(new LlmRequest(
-                [new LlmMessage("user", "Translate into Russian, reply with the translation only: You should reconsider your position, mortal.")],
-                MaxTokens: 80), limit.Token);
-            if (reply.Trim().Length == 0) throw new LlmException("DeepSeek: пустой ответ, повтори");
-            var seconds = sw.Elapsed.TotalSeconds;
-
-            var first = endpoint is null || !_services.Keys.Has(endpoint.Name);
-            if (endpoint is null)
-            {
-                var name = DeepSeek.Name;
-                for (var n = 2; _services.Settings.CustomEndpoints.Any(x => x.Name == name); n++) name = $"{DeepSeek.Name} {n}";
-                endpoint = new CustomEndpoint
-                {
-                    Name = name, BaseUrl = DeepSeek.BaseUrl, Model = DeepSeek.Flash, Structured = StructuredOutputMode.JsonObject,
-                };
-                _services.Settings.CustomEndpoints.Add(endpoint);
-            }
-            _services.Keys.Set(endpoint.Name, key);
-            DeepSeekKey.Password = "";
-            if (first) _model.UseEngine(endpoint.Name);
-            _services.Ai.Reset(); // clients made with the old key must not be reused
-            _model.Flush();
-            DeepSeekSays(string.Format(Russian, "Работает: \"{0}\" за {1:0.0} с.", reply.Trim(), seconds), null);
-        }
-        catch (Exception ex)
-        {
-            DeepSeekSays(null, ex is LlmException { Status: 401 }
-                ? "DeepSeek не принял ключ, он не сохранён. Скопируй его целиком, он начинается с sk-."
-                : (ex is LlmException ? ex.Message : "Не получилось: " + ex.Message).TrimEnd('.') + ". Ключ не сохранён.");
-            _services.Log.Warn($"DeepSeek key check: {ex.GetType().Name}: {ex.Message}");
-        }
-        finally
-        {
-            DeepSeekConnect.IsEnabled = true;
-            DeepSeekConnect.Content = label;
-            ShowDeepSeek();
-            ShowState();
-        }
-    }
-
-    private void OnDeepSeekKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == System.Windows.Input.Key.Enter && DeepSeekConnect.IsEnabled) OnDeepSeekConnect(sender, e);
-    }
-
-    private void OnDeepSeekEngine(object sender, SelectionChangedEventArgs e)
-    {
-        if (_showingDeepSeek || DeepSeekEndpoint is not { } endpoint) return;
-        if (DeepSeekEngine.SelectedValue is not string choice) return;
-        _model.UseEngine(choice == "deepseek" ? endpoint.Name : "local");
-        DeepSeekSays(null, null);
+        _showsCloud = cloud;
+        var editor = _cloud.First(c => c.Name == service);
+        ShowPlace();
+        Open(editor);
         ShowState();
-    }
-
-    private void OnDeepSeekSite(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo(DeepSeek.KeysPage) { UseShellExecute = true });
-
-    private void OnDeepSeekForget(object sender, RoutedEventArgs e)
-    {
-        if (DeepSeekEndpoint is not { } endpoint) return;
-        _services.Keys.Set(endpoint.Name, null);
-        _services.Settings.CustomEndpoints.Remove(endpoint);
-        _model.EndpointsChanged(); // engines that pointed at it go back to the local model
-        _services.Ai.Reset();
-        DeepSeekSays(null, null);
-        ShowDeepSeek();
-        ShowState();
-    }
-
-    /// <summary>For the snapshots (--render-main): the row as after a good or a refused key.</summary>
-    internal void PreviewDeepSeek(string? ok, string? warn)
-    {
-        ShowDeepSeek();
-        DeepSeekSays(ok, warn);
-        ShowState();
+        ShowSummaries();
+        return editor;
     }
 
     /// <summary>
@@ -256,7 +347,7 @@ public partial class AiSection : UserControl
                 "cpu" => _services.Eyes!.ForcedToProcessor ? "сейчас на процессоре (на видеокарте не поместились)" : "сейчас на процессоре",
                 _ => "загрузятся при первом трудном тексте",
             };
-            ok = s.ReadsInCloud() ? "скачаны; сейчас такой текст читает DeepSeek"
+            ok = s.ReadsInCloud() ? $"скачаны; сейчас такой текст читает {s.DictionaryEngine}"
                 : s.Eyes.Device == "off" ? "скачаны, выключены"
                 : ModelCatalog.For(ai.Profile)?.ReadsStylized == true ? "скачаны; Gemma 4 26B читает такой текст сама, глаза не нужны"
                 : "скачаны, " + where;
@@ -298,6 +389,7 @@ public partial class AiSection : UserControl
     /// <summary>For the snapshots (--render-main): the section scrolled to the eyes' row.</summary>
     internal void ScrollToEyes()
     {
+        EyesRow.IsExpanded = true;
         UpdateLayout();
         EyesRow.BringIntoView();
     }
@@ -374,12 +466,12 @@ public partial class AiSection : UserControl
         while (Files.Children.Count > 2) Files.Children.RemoveAt(0);
         (string Caption, string Property)[] fields = _model.AiProfile switch
         {
-            "gemma12b" => [("GEMMA 4 12B", nameof(SettingsViewModel.Gemma12bModel))],
-            "light" => [("ЛЁГКАЯ - GEMMA 4 E4B", nameof(SettingsViewModel.LightModel))],
-            "custom" => [("СВОЯ МОДЕЛЬ (GGUF)", nameof(SettingsViewModel.CustomModel))],
-            _ => [("GEMMA 4 26B", nameof(SettingsViewModel.Gemma26bModel))],
+            "gemma12b" => [("Gemma 4 12B", nameof(SettingsViewModel.Gemma12bModel))],
+            "light" => [("Gemma 4 E4B", nameof(SettingsViewModel.LightModel))],
+            "custom" => [("Своя модель (GGUF)", nameof(SettingsViewModel.CustomModel))],
+            _ => [("Gemma 4 26B", nameof(SettingsViewModel.Gemma26bModel))],
         };
-        fields = [.. fields, ("ПАПКА ДЛЯ СКАЧАННЫХ МОДЕЛЕЙ", nameof(SettingsViewModel.ModelsFolder))];
+        fields = [.. fields, ("Папка для скачанных моделей", nameof(SettingsViewModel.ModelsFolder))];
         var at = 0;
         foreach (var (caption, property) in fields)
         {
@@ -390,33 +482,81 @@ public partial class AiSection : UserControl
         }
     }
 
-    private void ShowEndpointState()
-    {
-        NoEndpoints.Visibility = _endpoints.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EnginesRow.Visibility = _endpoints.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>Loaded or not, free video memory, the last lookup's AI time.</summary>
+    /// <summary>Who translates now, whether it can, what is known of it, and the video memory.</summary>
     private void ShowState()
     {
         var s = _services.Settings;
-        var current = _services.Ai.Current;
         var title = ProfileTile.Title(s.LocalAi.Profile);
         var profile = char.ToUpperInvariant(title[0]) + title[1..];
-        StateText.Text = s.LocalAi.Mode == "off" && s.DictionaryEngine == "local" ? "ИИ выключен - только справочники"
-            : s.DictionaryEngine != "local" ? $"Переводит {s.DictionaryEngine}"
-            : current?.Dictionary is not null ? $"{profile} загружена"
-            : !s.LocalAi.HasModel(s.LocalAi.Profile) ? $"{profile} {ProfileTile.Absent(s.LocalAi.Profile)}"
-            : !s.LocalAi.HasRuntime() ? "Движок llama.cpp не скачан"
-            : $"{profile} выгружена";
+        var cloud = s.CardEndpoint();
+        var facts = new List<(string, string)>();
+        string? help = null;
+        var ready = true;
+        if (cloud is not null)
+        {
+            StateText.Text = $"Переводит {CloudServiceEditor.Title(cloud)}";
+            facts.Add(("Сервис", cloud.Name));
+            if (cloud.CheckedUtc is { } at) facts.Add(("Ключ проверен", When(at)));
+        }
+        else if (s.LocalAi.Mode == "off")
+        {
+            (StateText.Text, ready, help) = ("ИИ выключен", false, "Слова показывают только справочники.");
+        }
+        else if (!s.LocalAi.HasModel(s.LocalAi.Profile))
+        {
+            (StateText.Text, ready, help) = ("Переводить пока нечем", false, "Подключи сервис ключом или скачай локальную модель.");
+        }
+        else if (!s.LocalAi.HasRuntime())
+        {
+            (StateText.Text, ready, help) = ("Движок llama.cpp не скачан", false, "Без него локальная модель не запустится: \"Тонкая настройка\", \"Движок\".");
+        }
+        else
+        {
+            StateText.Text = _services.Ai.Current?.Dictionary is not null ? $"{profile} загружена" : $"{profile} выгружена";
+        }
+        StateDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, ready ? "Good" : "Warn");
+        StateHelp.Text = help ?? "";
+        StateHelp.Visibility = help is null ? Visibility.Collapsed : Visibility.Visible;
+        if (ready)
+            facts.Add(("Последний поиск", _services.RecentLookups.FirstOrDefault(r => r.AiSeconds is not null) is { } last
+                ? string.Format(Russian, "{0:0.0} с", last.AiSeconds) : "ещё не было"));
+        ShowFacts(facts);
+        TestButton.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        if (!_tested) TestNote.Text = "";
+        TestNote.Visibility = ready && TestNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         var (free, total) = AiRouter.Vram();
-        VramText.Text = free >= 0 ? string.Format(Russian, "{0:0.0} из {1:0} ГБ", free / 1024.0, total / 1024.0) : "нет данных";
-        if (!_tested)
-            TestNote.Text = s.CardEndpoint() is null ? "Загрузит модель и переведёт пробную реплику, покажет время."
-                : "Переведёт пробную реплику, покажет время.";
-        LastText.Text = _services.RecentLookups.FirstOrDefault(r => r.AiSeconds is not null) is { } last
-            ? string.Format(Russian, "ИИ {0:0.0} с", last.AiSeconds)
-            : "поисков не было";
+        VramPanel.Visibility = free >= 0 && total > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (free < 0 || total <= 0) return;
+        VramUsed.Width = new GridLength(total - free, GridUnitType.Star);
+        VramFree.Width = new GridLength(free, GridUnitType.Star);
+        VramUsedText.Text = string.Format(Russian, "{0:0.0} ГБ", (total - free) / 1024.0);
+        VramFreeText.Text = string.Format(Russian, "{0:0.0} из {1:0} ГБ", free / 1024.0, total / 1024.0);
+    }
+
+    private static string When(DateTime utc)
+    {
+        var at = utc.ToLocalTime();
+        var day = at.Date == DateTime.Today ? "сегодня" : at.Date == DateTime.Today.AddDays(-1) ? "вчера" : at.ToString("d MMMM", Russian);
+        return $"{day} в {at:HH:mm}";
+    }
+
+    private void ShowFacts(IReadOnlyList<(string Name, string Value)> facts)
+    {
+        Facts.Children.Clear();
+        Facts.RowDefinitions.Clear();
+        foreach (var ((name, value), row) in facts.Select((f, i) => (f, i)))
+        {
+            Facts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = name, FontSize = 14, Margin = new Thickness(0, 0, 0, 8) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            var text = new TextBlock { Text = value, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(label, row);
+            Grid.SetRow(text, row);
+            Grid.SetColumn(text, 2);
+            Facts.Children.Add(label);
+            Facts.Children.Add(text);
+        }
     }
 
     /// <summary>The note under the button tells a result, not what the button does.</summary>
@@ -428,6 +568,7 @@ public partial class AiSection : UserControl
         _model.Flush();
         _tested = true;
         TestButton.IsEnabled = false;
+        TestNote.Visibility = Visibility.Visible;
         TestNote.Text = _services.Ai.MustLoad ? "Загружаю модель..." : "Перевожу пробную реплику...";
         var sw = Stopwatch.StartNew();
         try
@@ -444,6 +585,7 @@ public partial class AiSection : UserControl
             var reply = await clients.Dictionary.CompleteAsync(new LlmRequest(
                 [new LlmMessage("user", "Translate into Russian, reply with the translation only: You should reconsider your position, mortal.")],
                 MaxTokens: 80), cts.Token);
+            if (_services.Settings.CardEndpoint() is { } used && reply.Trim().Length > 0) used.CheckedUtc = DateTime.UtcNow;
             TestNote.Text = clients.Dictionary.Endpoint.IsLocal
                 ? string.Format(Russian, "\"{0}\" - {1:0.0} с, из них загрузка {2:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds, loaded.TotalSeconds)
                 : string.Format(Russian, "\"{0}\" - {1:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds);
@@ -469,6 +611,7 @@ public partial class AiSection : UserControl
         _services.Settings.CustomEndpoints.Add(endpoint);
         _endpoints.Add(new EndpointEditor(endpoint, _services, _model));
         _model.EndpointsChanged();
+        Open(null);
     }
 
     private void OnRemoveEndpoint(object sender, RoutedEventArgs e)
@@ -478,6 +621,8 @@ public partial class AiSection : UserControl
         _services.Keys.Set(editor.Endpoint.Name, null);
         _endpoints.Remove(editor);
         _model.EndpointsChanged();
+        Open(null);
+        ShowState();
     }
 
     private void OnKeyTyped(object sender, RoutedEventArgs e)
@@ -491,6 +636,7 @@ public partial class AiSection : UserControl
         if (sender is not PasswordBox { DataContext: EndpointEditor editor } box || box.Password.Length == 0) return;
         editor.SaveKey();
         box.Password = "";
+        Open(null);
     }
 
     private async void OnTestEndpoint(object sender, RoutedEventArgs e)
@@ -500,10 +646,10 @@ public partial class AiSection : UserControl
 }
 
 /// <summary>
-/// A local model as the tiles show it, with «Скачать» for the catalog ones and «Выбрать файл…» for the user's own.
-/// Timings and video memory are from the 62-line comparison of 2026-09-29 on an RTX 5060 Ti.
+/// A local model as the list shows it, with «Скачать» for the catalog ones and «Выбрать файл» for the user's own.
+/// Timings, accuracy and video memory are from the 62-line comparison of 2026-09-29 on an RTX 5060 Ti.
 /// </summary>
-public sealed class ProfileTile(string key, string name, string note, string speed, string vram, AppServices services) : ObservableObject
+public sealed class ProfileTile(string key, string name, string note, string speed, string accuracy, string vram, AppServices services) : ObservableObject
 {
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
@@ -511,6 +657,7 @@ public sealed class ProfileTile(string key, string name, string note, string spe
     public string Name { get; } = name;
     public string Note { get; } = note;
     public string Speed { get; } = speed;
+    public string Accuracy { get; } = accuracy;
     public string Vram { get; } = vram;
     public ModelEntry? Entry { get; } = ModelCatalog.For(key);
 
@@ -525,8 +672,8 @@ public sealed class ProfileTile(string key, string name, string note, string spe
 
     public bool HasProgress => Progress is not null;
 
-    /// <summary>What is missing: not downloaded (size, source), a failed download, the user's file.</summary>
-    public string? Missing
+    /// <summary>What went wrong or is lacking beside the plain "not downloaded yet", which the button says.</summary>
+    public string? Trouble
     {
         get
         {
@@ -534,15 +681,17 @@ public sealed class ProfileTile(string key, string name, string note, string spe
             var lacksVision = services.Settings.LocalAi.LacksVision(Key);
             if (services.ModelDownloads.ErrorOf(Key) is { } error && (!Installed || lacksVision)) return error;
             if (Installed)
-                return Entry?.Vision is { } v && lacksVision
-                    ? string.Format(Russian, "нет файла зрения, {0:0.0} ГБ: без него трудные слова не перечитываются", v.Size / 1e9)
-                    : null;
-            if (Key == "custom") return File is { Length: > 0 } f ? $"нет файла {Path.GetFileName(f)}" : "выбери GGUF-файл своей модели";
-            return Entry is { } e ? string.Format(Russian, "не скачана, {0:0.0} ГБ, {1}", e.TotalSize / 1e9, e.Page) : "нет файла";
+                return Entry?.Vision is not null && lacksVision ? "нет файла зрения: без него трудные слова не перечитываются" : null;
+            return Key == "custom" && File is { Length: > 0 } f ? $"нет файла {Path.GetFileName(f)}" : null;
         }
     }
 
-    public bool HasMissing => Missing is not null;
+    public bool HasTrouble => Trouble is not null;
+    public bool Downloaded => Entry is not null && Installed && !CanDownload && !Downloading;
+
+    public string? DownloadLabel => Entry is not { } e ? null
+        : string.Format(Russian, "Скачать {0:0.0} ГБ", (Installed ? e.Vision?.Size ?? 0 : e.TotalSize) / 1e9);
+
     public bool CanDownload => Entry is not null && (!Installed || services.Settings.LocalAi.LacksVision(Key)) && !Downloading;
     public bool IsCustom => Key == "custom";
 
@@ -561,11 +710,10 @@ public sealed class ProfileTile(string key, string name, string note, string spe
 
     public static IReadOnlyList<ProfileTile> For(AppServices services) =>
     [
-        new("gemma26b", "Gemma 4 26B", "по умолчанию; лучшая по тесту на 62 репликах (93%), без цензуры", "2,5 с", "около 13 ГБ", services),
-        new("gemma12b", "Gemma 4 12B heretic", "меньше видеопамяти, та же точность (94%), но медленнее", "4,0 с", "около 7 ГБ", services),
-        new("light", "Лёгкая - Gemma 4 E4B", "для слабых ПК: видеокарта от 4 ГБ; проще и чаще ошибается (75%), без цензуры", "2,1 с", "около 3 ГБ",
-            services),
-        new("custom", "Своя модель", "любой GGUF-файл: карточку и перевод делает твоя модель", "-", "-", services),
+        new("gemma26b", "Gemma 4 26B", "по умолчанию, без цензуры", "2,5 с", "93%", "13 ГБ", services),
+        new("gemma12b", "Gemma 4 12B heretic", "меньше видеопамяти, без цензуры", "4,0 с", "94%", "7 ГБ", services),
+        new("light", "Gemma 4 E4B", "для видеокарт от 4 ГБ, чаще ошибается", "2,1 с", "75%", "3 ГБ", services),
+        new("custom", "Своя модель", "любой файл GGUF", "", "", "", services),
     ];
 }
 
@@ -636,6 +784,7 @@ public sealed class EndpointEditor : ObservableObject
         {
             Endpoint.Model = value.Trim();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(Idle));
             _model.EndpointsChanged();
         }
     }
@@ -657,6 +806,14 @@ public sealed class EndpointEditor : ObservableObject
     }
 
     public bool HasKey => _services.Keys.Has(Endpoint.Name);
+
+    /// <summary>It can be asked: an address, a model, and a key unless the server is on this PC.</summary>
+    public bool Ready => Endpoint.BaseUrl.Length > 0 && Endpoint.Model.Length > 0 && (HasKey || Endpoint.IsLocal);
+
+    /// <summary>Ready, but somebody else translates.</summary>
+    public bool Idle => Ready && _services.Settings.CardEndpoint() != Endpoint;
+
+    public void Refresh() => OnPropertyChanged(nameof(Idle));
 
     public string? Status { get => _status; private set => SetProperty(ref _status, value); }
 

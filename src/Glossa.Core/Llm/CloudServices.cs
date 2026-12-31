@@ -5,9 +5,8 @@ namespace Glossa.Core.Llm;
 /// what the models can do were read from the services' own pages on 2026-12-31.
 /// </summary>
 /// <param name="KeysPage">Where the user gets a key.</param>
-/// <param name="KeyCheck">An address that answers only to a good key and costs nothing; relative to <paramref name="BaseUrl"/>.</param>
 /// <param name="Models">Fast models that answer without reasoning first, the default one first.</param>
-public sealed record CloudService(string Name, string BaseUrl, string KeysPage, string KeyCheck, StructuredOutputMode Structured,
+public sealed record CloudService(string Name, string BaseUrl, string KeysPage, StructuredOutputMode Structured,
     IReadOnlyList<CloudModel> Models)
 {
     public bool Is(string baseUrl) =>
@@ -20,7 +19,7 @@ public sealed record CloudModel(string Id, string Title, string Note, bool Sees 
 
 public static class CloudServices
 {
-    public static CloudService OpenRouter { get; } = new("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys", "key",
+    public static CloudService OpenRouter { get; } = new("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys",
         StructuredOutputMode.JsonSchema,
         [
             new("openai/gpt-6-luna", "GPT-6 Luna", "быстрая и дешёвая"),
@@ -28,14 +27,14 @@ public static class CloudServices
             new("deepseek/deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "самая дешёвая"),
         ]);
 
-    public static CloudService OpenAi { get; } = new("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", "models",
+    public static CloudService OpenAi { get; } = new("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys",
         StructuredOutputMode.JsonSchema,
         [
             new("gpt-6-luna", "GPT-6 Luna", "быстрая и дешёвая"),
             new("gpt-6.1-terra", "GPT-6.1 Terra", "умнее, в 10 раз дороже"),
         ]);
 
-    public static CloudService DeepSeek { get; } = new(Llm.DeepSeek.Name, Llm.DeepSeek.BaseUrl, Llm.DeepSeek.KeysPage, "models",
+    public static CloudService DeepSeek { get; } = new(Llm.DeepSeek.Name, Llm.DeepSeek.BaseUrl, Llm.DeepSeek.KeysPage,
         StructuredOutputMode.JsonObject,
         [new(Llm.DeepSeek.Flash, "DeepSeek Flash", "быстрая и дешёвая")]);
 

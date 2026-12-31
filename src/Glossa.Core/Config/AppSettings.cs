@@ -107,8 +107,8 @@ public sealed class AppSettings
     /// <summary>Which models answer now: part of the key of every remembered card and translation.</summary>
     public string AnswersBy() => $"{CardEndpoint()?.Model}@{DictionaryEngine}|{LineEndpoint()?.Model}@{TranslatorEngine}|{LocalAi.Profile}";
 
-    /// <summary>The card's endpoint also reads pictures of the screen (DeepSeek Flash), so no local sight is needed.</summary>
-    public bool ReadsInCloud() => Performance.VisionReading != "off" && CardEndpoint() is { IsDeepSeek: true, Model: Llm.DeepSeek.Flash };
+    /// <summary>The card's endpoint also reads pictures of the screen (<see cref="CustomEndpoint.Sees"/>), so no local sight is needed.</summary>
+    public bool ReadsInCloud() => Performance.VisionReading != "off" && CardEndpoint()?.Sees == true;
 
     public PopupSettings Popup { get; set; } = new();
 
@@ -555,6 +555,15 @@ public sealed class CustomEndpoint
     public string BaseUrl { get; set; } = "";
     public string Model { get; set; } = "";
     public StructuredOutputMode Structured { get; set; } = StructuredOutputMode.JsonSchema;
+
+    /// <summary>The model takes pictures: known for the models picked from a service's list, never guessed for a name typed in.</summary>
+    public bool SeesPictures { get; set; }
+
+    /// <summary>When the key last answered.</summary>
+    public DateTime? CheckedUtc { get; set; }
+
+    [JsonIgnore]
+    public bool Sees => SeesPictures || IsDeepSeek && Model == DeepSeek.Flash;
 
     [JsonIgnore]
     public bool IsDeepSeek => DeepSeek.Is(BaseUrl);

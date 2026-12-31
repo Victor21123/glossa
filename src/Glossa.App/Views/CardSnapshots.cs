@@ -392,28 +392,38 @@ internal static class CardSnapshots
                 ai.ScrollToEyes();
                 SaveWindow(window, Path.Combine(folder, $"settings-{themeName}-ai-eyes.png"));
             }
-            // DeepSeek: a refused key, then a good one - with it the home page and the title bar name DeepSeek.
+            // The services: no key, a refused one, each connected, the list of models; the home page names who translates.
             {
                 var cloud = new MainWindow(services);
                 cloud.ShowTab(MainTab.Settings);
                 cloud.SettingsPage.Show("ai");
                 var section = (Settings.AiSection)cloud.SettingsPage.Section("ai")!;
-                section.PreviewDeepSeek(null, "DeepSeek не принял ключ, он не сохранён. Скопируй его целиком, он начинается с sk-.");
-                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-deepseek-refused.png"));
-                settings.CustomEndpoints.Add(new CustomEndpoint
+                section.Preview("OpenRouter");
+                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-no-key.png"), 2048, 1152);
+                section.Preview("DeepSeek").PreviewSays(null, "DeepSeek не принял ключ, он не сохранён. Скопируй его целиком, он начинается с sk-.");
+                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-refused.png"), 2048, 1152);
+                foreach (var service in Glossa.Core.Llm.CloudServices.All)
                 {
-                    Name = Glossa.Core.Llm.DeepSeek.Name, BaseUrl = Glossa.Core.Llm.DeepSeek.BaseUrl, Model = Glossa.Core.Llm.DeepSeek.Flash,
-                    Structured = Glossa.Core.Llm.StructuredOutputMode.JsonObject,
-                });
-                keys.Set(Glossa.Core.Llm.DeepSeek.Name, "snapshot, not a key");
-                settings.DictionaryEngine = settings.TranslatorEngine = Glossa.Core.Llm.DeepSeek.Name;
-                section.PreviewDeepSeek("Работает: \"пример ответа\" за 0,0 с.", null);
-                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-deepseek.png"));
+                    settings.CustomEndpoints.Add(new CustomEndpoint
+                    {
+                        Name = service.Name, BaseUrl = service.BaseUrl, Model = service.Models[0].Id, Structured = service.Structured, SeesPictures = true,
+                        CheckedUtc = DateTime.UtcNow,
+                    });
+                    keys.Set(service.Name, "snapshot, not a key");
+                    settings.DictionaryEngine = settings.TranslatorEngine = service.Name;
+                    var editor = section.Preview(service.Name);
+                    SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-{service.Name.ToLowerInvariant()}.png"), 2048, 1152);
+                    if (service != Glossa.Core.Llm.CloudServices.OpenRouter) continue;
+                    editor.OpenModels();
+                    SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-models.png"), 2048, 1152);
+                    editor.CloseModels();
+                    SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-min.png"), 1100, 1300);
+                }
                 cloud.ShowTab(MainTab.Home);
                 cloud.HomePage.RefreshAi();
                 SaveWindow(cloud, Path.Combine(folder, $"home-{themeName}-deepseek.png"));
                 cloud.Close();
-                keys.Set(Glossa.Core.Llm.DeepSeek.Name, null);
+                foreach (var service in Glossa.Core.Llm.CloudServices.All) keys.Set(service.Name, null);
                 settings.CustomEndpoints.Clear();
                 settings.DictionaryEngine = settings.TranslatorEngine = "local";
             }
