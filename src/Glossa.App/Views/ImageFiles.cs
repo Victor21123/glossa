@@ -26,6 +26,25 @@ public static class ImageFiles
         }
     }
 
+    /// <summary>
+    /// A game frame decoded no wider than <paramref name="width"/>, with its size in the file, or null when it is missing
+    /// or not a picture. Any thread.
+    /// </summary>
+    public static GameFrame? Frame(string path, int width)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            var head = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+            var (w, h) = (head.PixelWidth, head.PixelHeight);
+            return Decode(bytes, w > width ? width : 0) is { } image ? new GameFrame(image, w, h) : null;
+        }
+        catch (Exception e) when (Unreadable(e))
+        {
+            return null;
+        }
+    }
+
     /// <summary>What WPF's decoders throw for a file that is locked, gone or not quite a picture.</summary>
     private static bool Unreadable(Exception e) =>
         e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException

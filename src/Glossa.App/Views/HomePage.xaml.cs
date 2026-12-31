@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Shapes;
 using Glossa.App.Ai;
 using Glossa.App.Theme;
@@ -11,35 +13,48 @@ using Glossa.Core.Companions;
 using Glossa.Core.Games;
 using Glossa.Core.Library;
 using Glossa.Core.Llm;
+using Glossa.Core.Lookup;
+using Glossa.Core.Ocr;
 using Glossa.Core.Study;
+using Highlight = Glossa.Core.Text.Highlight;
+using HighlightPart = Glossa.Core.Text.HighlightPart;
 
 namespace Glossa.App.Views;
 
-/// <summary>«Главная»: the dictionary at a glance, its statistics and the companion's place.</summary>
+/// <summary>«Главная»: the last scene and the last words, the AI, study, the days with Glossa and the companion's place.</summary>
 public partial class HomePage : UserControl
 {
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
-    // The day map's weeks: half a year at least, a year at most - as many as leave the companion its own width.
-    private const int FewestWeeks = 26, MostWeeks = 53, WeekWidth = 20;
+    // The day map's weeks: a year, or as many as leave a day its least width - half a year at the fewest.
+    private const int FewestWeeks = 26, MostWeeks = 53;
+    private const double LeastWeek = 12.5;
 
-    // Round the weeks in their row: the card's border and padding (1 + 24 a side), the weekday labels, the gap after.
-    private const double AroundWeeks = 2 * 25 + 26 + 20;
+    // The right column and the words beside the big frame, in points; a page that leaves the left part less than
+    // LeastMain has one column.
+    private const double SideWidth = 420, WordsWidth = 500, LeastMain = 960, SceneGap = 40;
+
+    // The companion's scale (CompanionSprite.MaxScale) where there is room for it.
+    private const int FullScale = 2;
+
     private int _weeks = FewestWeeks;
     private (IReadOnlyList<DayActivity> Activity, ActivityStreak Series, DateOnly Today, int Goal)? _heat;
     private AppServices? _services;
 
     public HomePage() => InitializeComponent();
 
-    /// <summary>«Открыть словарь».</summary>
+    /// <summary>«Все N слов», «Открыть словарь»: the dictionary (its quotes in «Только перевод»).</summary>
     public event Action? OpenWords;
 
-    /// <summary>A recent word clicked: the dictionary opens on it (its id).</summary>
+    /// <summary>The scene's word or a recent one: the dictionary opens on it (its id).</summary>
     public event Action<string>? OpenWord;
+
+    /// <summary>«Только перевод»: the scene's line or a recent one, the quotes open on it (its id).</summary>
+    public event Action<string>? OpenQuote;
 
     /// <summary>«Настройки ИИ», «Сменить режим»: a section of Настройки (its key).</summary>
     public event Action<string>? OpenSettings;
 
-    /// <summary>«Начать учёбу».</summary>
+    /// <summary>«Начать» beside today's cards.</summary>
     public event Action? OpenStudy;
 
     /// <summary>Follows the mode and «Статистика на главной» through the settings model Настройки uses.</summary>
@@ -79,17 +94,22 @@ public partial class HomePage : UserControl
             window.PreviewTextInput += OnTyped;
             window.PreviewKeyDown += OnTypedKey;
         };
-        // A wider window: more weeks on the day map, the companion's card keeps its width (no empty middle).
-        Lower.SizeChanged += (_, _) => FitHeat();
+        // The page's own size decides the layout, never its content's: a frame sized by the content would grow and shrink
+        // with the scroll bar it brings.
+        SizeChanged += (_, _) => Fit();
+        Tools.SizeChanged += (_, _) => Fit();
+        Film.SizeChanged += (_, _) => Fit();
+        Lower.SizeChanged += (_, _) => Fit();
+        CompanionInfo.SizeChanged += (_, _) => Fit();
         // The bubble follows the head when the window, the card, the line or the name in the corner changes size.
         BubbleLayer.SizeChanged += (_, _) => PlaceBubble();
         CompanionInfo.SizeChanged += (_, _) => PlaceBubble();
         // The name in Press Start 2P, sharp only at whole screen pixels of its 8-pixel grid (SizeName).
         CompanionName.FontFamily = UiFonts.Pixel;
-        ((FrameworkElement)CompanionInfo.Parent).SizeChanged += (_, e) => SizeName(e.NewSize.Width);
+        SizeName();
         Bubble.SizeChanged += (_, _) => PlaceBubble();
         Sprite.SizeChanged += (_, _) => PlaceBubble();
-        foreach (var level in Enumerable.Range(0, 5)) Legend.Children.Add(Cell(level, null));
+        foreach (var level in Enumerable.Range(0, 5)) Legend.Children.Add(LegendCell(level));
         Refresh();
     }
 
@@ -130,17 +150,13 @@ public partial class HomePage : UserControl
     {
         if (_services is not { } services) return;
         var now = DateTime.UtcNow;
-        var today = LibraryStats.Day(now).ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM", Russian);
-        Today.Text = char.ToUpper(today[0], Russian) + today[1..];
         RefreshAi();
 
-        // «Только перевод» hides the dictionary and study, and with them everything counted from the dictionary.
-        // «Только перевод» has no words or study: its figures are the lines translated and the quotes.
+        // «Только перевод» has no words or study: its scenes and figures are the lines translated.
         var translate = services.Settings.Purpose == "translate";
-        WordsPanel.Visibility = Shown(!translate);
-        TranslatePanel.Visibility = Shown(translate);
+        FillCall(translate);
         StudyPanel.Visibility = Shown(!translate);
-        if (translate) TranslateCall.Text = $"{Settings.KeyCaps.Display(services.Settings.Hotkey)} - {TranslateModeName(services.Settings.TranslateMode)}";
+        ToolLines();
 
         // One series for every mode (decided 2026-09-30): words looked up, study answers and lines translated all count.
         var day = LibraryStats.Day(now);
@@ -150,32 +166,40 @@ public partial class HomePage : UserControl
         _streakDays = series.Days;
         _todayPoints = series.TodayPoints;
         RefreshCompanion(now, goal, activity);
-        Stats.Visibility = HeatPanel.Visibility = Shown(services.Settings.HomeStats && activity.Count > 0);
-        Streak.Text = Days(series.Days);
-        Best.Text = Days(Math.Max(series.Best, series.Days));
-        StreakNote.Text = TodayNote(series, goal);
+        Lower.Visibility = Shown(services.Settings.HomeStats && activity.Count > 0);
+        Streak.Text = series.Days > 0 ? $"{Days(series.Days)} подряд" : "Дни с Glossa";
+        Streak.ToolTip = TodayNote(series, goal);
+        TodayDone.Text = series.TodayFull ? "полный день" : $"{series.TodayPoints} из {goal}";
+        Best.Text = Math.Max(series.Best, series.Days).ToString("N0", Russian);
+        Freezes.Text = series.Freezes.ToString(Russian);
         FillHeat(activity, series, day, goal);
 
+        _used.Clear();
+        IReadOnlyList<(string Name, int Count)> languages;
         if (translate)
         {
             var quotes = services.Library.ListQuotes();
-            ThirdLabel.Text = "ПЕРЕВОДОВ ВСЕГО";
-            Lookups.Text = activity.Sum(d => d.Translations).ToString("N0", Russian);
-            FourthLabel.Text = "ЦИТАТ";
-            Pinned.Text = quotes.Count.ToString("N0", Russian);
-            Bars(Languages, quotes.GroupBy(q => q.Language).Select(g => (LanguageName(g.Key), g.Count())).OrderByDescending(x => x.Item2).ToList());
-            return;
+            TotalLabel.Text = "Переводов всего";
+            Total.Text = activity.Sum(d => d.Translations).ToString("N0", Russian);
+            languages = quotes.GroupBy(q => q.Language).Select(g => (LanguageName(g.Key), g.Count())).OrderByDescending(x => x.Item2).ToList();
+            FillQuotes(quotes);
         }
-
-        var words = services.Library.List();
-        var stats = LibraryStats.Of(words, now, (exe, title) => GameProfiles.DisplayName(services.Settings.Games, exe, title));
-        FillWords(words, stats);
-        ThirdLabel.Text = "ПОИСКОВ ВСЕГО";
-        Lookups.Text = stats.Lookups.ToString("N0", Russian);
-        FourthLabel.Text = "НЕ МОГУ ЗАПОМНИТЬ";
-        Pinned.Text = stats.Pinned.ToString(Russian);
-        Bars(Languages, stats.Languages.Select(l => (LanguageName(l.Language), l.Count)).ToList());
+        else
+        {
+            var words = services.Library.List();
+            var stats = LibraryStats.Of(words, now, GameName);
+            TotalLabel.Text = "Поисков всего";
+            Total.Text = stats.Lookups.ToString("N0", Russian);
+            languages = stats.Languages.Select(l => (LanguageName(l.Language), l.Count)).ToList();
+            FillWords(words, stats);
+        }
+        LanguagesPanel.Visibility = Shown(languages.Count > 0);
+        Bars(Languages, languages);
+        foreach (var old in _frames.Keys.Where(k => !_used.Contains(k)).ToList()) _frames.Remove(old);
+        Fit();
     }
+
+    private string? GameName(string? exe, string? title) => GameProfiles.DisplayName(_services!.Settings.Games, exe, title);
 
     private Mood? _devMood;
     private bool _devFilling;
@@ -227,31 +251,31 @@ public partial class HomePage : UserControl
     }
 
     /// <summary>
-    /// The bubble over the companion's head, as in the user's sketch: the tail's tip a hair over the head, the oval
-    /// reaching right from it over the free top of the words' column. The sprite keeps the room above the head
-    /// (<see cref="SpeechBubble.Room"/>).
+    /// The bubble over the companion's head: the tail's tip a hair over the head, the oval centred on it as far as the
+    /// column allows. The sprite keeps the room above the head (<see cref="SpeechBubble.Room"/>).
     /// </summary>
     private void PlaceBubble()
     {
         if (Bubble.Visibility != Visibility.Visible || Sprite.HeadTop is not { } head || BubbleLayer.ActualWidth <= 0)
             return;
+        const double Edge = 8;
         var tip = Sprite.TranslatePoint(head, BubbleLayer);
         tip.Y -= 4;
-        // The bubble stays left of the name in the corner when they would meet (a narrow window): narrower, then moved.
-        var room = BubbleLayer.ActualWidth;
-        if (CompanionInfo.ActualWidth > 0 && CompanionInfo.TranslatePoint(new Point(0, CompanionInfo.ActualHeight), BubbleLayer) is var corner
-            && corner.Y > tip.Y - SpeechBubble.Room)
-            room = Math.Min(room, corner.X - 12);
-        Bubble.MaxTextWidth = Math.Clamp(room * 0.5, 160, 300);
+        double from = Edge, to = BubbleLayer.ActualWidth - Edge;
+        Bubble.MaxTextWidth = Math.Clamp((to - from) * 0.75, 160, 300);
         Bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        // Too wide for the room left of the corner: narrower lines, more of them.
-        while (Bubble.DesiredSize.Width > room && Bubble.MaxTextWidth - 20 >= Bubble.MinTextWidth)
+        // Low windows bring the head up to the words on the left: the bubble stays right of them when it fits there.
+        var words = CompanionInfo.TranslatePoint(new Point(CompanionInfo.ActualWidth, CompanionInfo.ActualHeight), BubbleLayer);
+        if (words.Y > tip.Y - Bubble.DesiredSize.Height && to - words.X - 12 >= Bubble.MinTextWidth + 60)
+            from = words.X + 12;
+        // Too wide for the room: narrower lines, more of them.
+        while (Bubble.DesiredSize.Width > to - from && Bubble.MaxTextWidth - 20 >= Bubble.MinTextWidth)
         {
             Bubble.MaxTextWidth -= 20;
             Bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         }
         var size = Bubble.DesiredSize;
-        var left = Math.Round(Math.Clamp(tip.X - size.Width * 0.35, 0, Math.Max(0, room - size.Width)));
+        var left = Math.Round(Math.Clamp(tip.X - size.Width / 2, from, Math.Max(from, to - size.Width)));
         Canvas.SetLeft(Bubble, left);
         Canvas.SetTop(Bubble, Math.Round(Math.Max(0, tip.Y - size.Height)));
         Bubble.TailX = tip.X - left;
@@ -500,26 +524,37 @@ public partial class HomePage : UserControl
         _adminOpen = open;
         Refresh();
     }
+
+    /// <summary>Snapshots (--render-main): this companion, drawn for a monitor at this scale.</summary>
+    internal void PreviewCompanion(string id, double scale)
+    {
+        Sprite.Dpi = scale;
+        SizeName();
+        _services?.Companions?.Pick(id, DateTime.UtcNow.AddDays(-84));
+        Refresh();
+    }
 #endif
 
-    /// <summary>
-    /// The pixel name's size in whole screen pixels of its grid: 24 (32 from 150%), 16 in a narrow card (the smallest
-    /// window) so a long name takes two lines, not a column of words. Lines a half apart: the font has no leading.
-    /// </summary>
-    protected override void OnDpiChanged(System.Windows.DpiScale oldDpi, System.Windows.DpiScale newDpi)
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        FitHeat(); // the companion's 2x width in points changes with the monitor's scale
-        SizeName(((FrameworkElement)CompanionInfo.Parent).ActualWidth); // another monitor: whole pixels again
+        SizeName(); // another monitor: whole pixels again
+        Fit(); // the companion's width and height in points change with the monitor's scale
     }
 
-    private void SizeName(double width)
+    /// <summary>The monitor's scale; snapshots set the companion's own (<see cref="CompanionSprite.Dpi"/>).</summary>
+    private double Scale => Sprite.Dpi ?? VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+    /// <summary>
+    /// The pixel name's size in whole screen pixels of its grid: 24 (32 from 150%). Lines a half apart: the font has no
+    /// leading.
+    /// </summary>
+    private void SizeName()
     {
-        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var pixels = width < 200 ? 16 : dpi >= 1.5 ? 32 : 24;
-        CompanionName.FontSize = pixels / dpi;
+        var pixels = Scale >= 1.5 ? 32 : 24;
+        CompanionName.FontSize = pixels / Scale;
         CompanionName.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        CompanionName.LineHeight = Math.Round(pixels * 1.5) / dpi;
+        CompanionName.LineHeight = Math.Round(pixels * 1.5) / Scale;
     }
 
     /// <summary>"Закрыть": the admin menu hides until the word is typed again (the user, 2026-10-03).</summary>
@@ -540,7 +575,7 @@ public partial class HomePage : UserControl
         Refresh();
     }
 
-    /// <summary>Under the series: how today goes, and the freezes held.</summary>
+    /// <summary>The tip on the series: how today goes, and the freezes held.</summary>
     private static string TodayNote(ActivityStreak series, int goal)
     {
         var today = series.TodayFull ? "сегодня полный день"
@@ -559,12 +594,19 @@ public partial class HomePage : UserControl
         var loaded = services.Ai.Current?.Dictionary is not null;
         var modelComing = Setup.DownloadStatus.Of(services, ai.Profile);
         var engineComing = Setup.DownloadStatus.Of(services, Ai.ModelDownloads.Runtime);
-        AiState.Text = s.DictionaryEngine != "local" ? $"Переводит {s.DictionaryEngine}"
+        var api = s.CardEndpoint();
+        var title = Settings.ProfileTile.Title(ai.Profile);
+        var name = ai.Profile == "custom" && ai.CustomModel.Length > 0 ? System.IO.Path.GetFileName(ai.CustomModel)
+            : char.ToUpper(title[0], Russian) + title[1..];
+        // The local model can answer: chosen, downloaded, with its engine.
+        var ready = s.DictionaryEngine == "local" && ai.Mode != "off" && (loaded || ai.HasModel(ai.Profile) && ai.HasRuntime());
+        AiState.Text = api is not null ? $"Переводит {ModelName(api)}"
+            : s.DictionaryEngine != "local" ? $"Переводит {s.DictionaryEngine}"
             : ai.Mode == "off" ? "Выключен - только справочники"
-            : loaded ? "Загружена и готова"
+            : ready ? $"Переводит {name}"
             : !ai.HasModel(ai.Profile) ? $"Модель {modelComing ?? Settings.ProfileTile.Absent(ai.Profile)}"
-            : !ai.HasRuntime() ? $"Движок {engineComing ?? "не скачан"}"
-            : "Выгружена - загрузится при поиске";
+            : $"Движок {engineComing ?? "не скачан"}";
+        AiState.ToolTip = api is not null ? api.Model : ai.SingleModel(ai.Profile);
         // Nothing to ask for while it is already on its way.
         string? missing = s.DictionaryEngine != "local" || ai.Mode == "off" ? null
             : !ai.HasModel(ai.Profile) ? (modelComing is not null ? null
@@ -577,35 +619,37 @@ public partial class HomePage : UserControl
         AiMissing.Content = missing ?? _aiError;
         AiMissing.Visibility = Shown(missing is not null || _aiError is not null);
         var router = services.Ai;
-        if (loaded && router.UnloadPending) AiState.Text = "Выгрузится, как только закончит поиск";
-        else if (loaded && router.Pinned) AiState.Text = "Загружена и держится в фоне";
-        else if (router.Loading) AiState.Text = "Загружается...";
+        AiLinkLabel.Text = api is not null || ready ? "Подключение" : "Модель";
+        AiLink.Text = api is not null ? $"{api.Name}, {(api.IsLocal ? "свой сервер" : "через интернет")}"
+            : !ready ? name
+            : loaded && router.UnloadPending ? "на этом ПК, выгрузится, как только закончит поиск"
+            : loaded && router.Pinned ? "на этом ПК, держится в фоне"
+            : router.Loading ? "на этом ПК, загружается..."
+            : loaded ? "на этом ПК, загружена и готова"
+            : "на этом ПК, загрузится при поиске";
+        var runtime = RuntimeCatalog.For(model.Runtime);
+        AiLink.ToolTip = api is not null ? api.BaseUrl
+            : (ai.Mode == "lowvram" ? "Минимум видеопамяти, " : "") + (ai.LlamaServerPath.Length > 0 ? "свой llama-server"
+                : $"llama.cpp {runtime?.Release}, {(runtime?.Id == "vulkan" ? "Vulkan" : "CUDA")}{(ai.HasRuntime() ? "" : ", не скачан")}");
         AiLoad.Visibility = Shown(missing is null && s.DictionaryEngine == "local" && ai.Mode != "off");
         AiLoad.IsEnabled = !router.Loading && !router.UnloadPending;
         AiLoad.Content = router.Loading ? "Загружается..." : loaded ? "Выгрузить" : "Загрузить в фон";
-        var api = s.CardEndpoint();
-        AiDot.SetResourceReference(Shape.FillProperty, loaded || api is not null ? "Good" : "Surface");
+        AiDot.SetResourceReference(Shape.FillProperty, loaded || api is not null ? "Good" : "Side");
         AiDot.SetResourceReference(Shape.StrokeProperty, loaded || api is not null ? "Good" : "Muted");
 
-        var title = Settings.ProfileTile.Title(ai.Profile);
-        AiModel.Text = ai.Profile == "custom" && ai.CustomModel.Length > 0 ? System.IO.Path.GetFileName(ai.CustomModel)
-            : char.ToUpper(title[0], Russian) + title[1..];
-        AiModel.ToolTip = ai.SingleModel(ai.Profile);
-        AiMode.Text = ai.Mode switch { "lowvram" => "Минимум видеопамяти", "off" => "Выключен", _ => "Авто" };
-        var runtime = RuntimeCatalog.For(model.Runtime);
-        AiEngine.Text = ai.LlamaServerPath.Length > 0 ? "свой llama-server"
-            : $"llama.cpp {runtime?.Release}, {(runtime?.Id == "vulkan" ? "Vulkan" : "CUDA")}{(ai.HasRuntime() ? "" : ", не скачан")}";
-        if (api is not null)
-        {
-            // The local model's name, mode and engine would say what does not work now.
-            AiModel.Text = api.Model;
-            AiModel.ToolTip = api.BaseUrl;
-            AiMode.Text = api.IsLocal ? "Свой сервер" : "Через интернет";
-            AiEngine.Text = "не нужен";
-        }
-        var free = AiRouter.FreeVramMb();
-        AiVram.Text = free >= 0 ? string.Format(Russian, "свободно {0:0.0} ГБ", free / 1024.0) : "нет данных";
+        AiLastLabel.Text = s.Purpose == "translate" ? "Последний перевод" : "Последний поиск";
+        var last = services.RecentLookups.FirstOrDefault();
+        AiLast.Text = last is null ? "ещё не было"
+            : (last.AiSeconds is { } seconds ? string.Format(Russian, "{0:0.0} с, ", seconds) : last.Ok ? "" : "не вышел, ") + When(last.At);
+        AiLast.ToolTip = last?.Result;
+        var (free, total) = AiRouter.Vram();
+        AiVram.Text = free >= 0 ? string.Format(Russian, "свободно {0:0.0} из {1:0} ГБ", free / 1024.0, total / 1024.0) : "нет данных";
     }
+
+    /// <summary>"GPT-6 Luna" for a model Glossa knows, else its name without the maker.</summary>
+    private static string ModelName(Glossa.Core.Config.CustomEndpoint api) =>
+        CloudServices.Of(api.BaseUrl)?.Models.FirstOrDefault(m => m.Id == api.Model)?.Title
+        ?? (api.Model.Length == 0 ? api.Name : api.Model[(api.Model.LastIndexOf('/') + 1)..]);
 
     private string? _aiError;
 
@@ -644,62 +688,469 @@ public partial class HomePage : UserControl
         "screen" => "Весь экран", "live" => "Живой перевод", _ => "Зона",
     };
 
+    /// <summary>The user's own keys and what they do; in «Только перевод» also the way back to the words.</summary>
+    private void FillCall(bool translate)
+    {
+        var s = _services!.Settings;
+        Keys.Content = Settings.KeyCaps.Build(s.Hotkey, big: false);
+        ChangeMode.Visibility = Shown(translate);
+        CallTitle.Text = translate ? TranslateModeName(s.TranslateMode) : "Слово под курсором";
+        CallNote.Text = !translate
+            ? s.AutoSaveWords ? "Наведи на слово в игре и нажми. Слово, реплика и кадр сохранятся в словаре."
+                : "Наведи на слово в игре и нажми - появится карточка с переводом."
+            : s.TranslateMode switch
+            {
+                "screen" => "Кадр остановится, и поверх каждого абзаца ляжет его перевод.",
+                "live" => "Нажми в игре: каждая новая реплика получит перевод субтитром. Ещё раз - выключить.",
+                _ => "Обведи место на экране - переведу только его.",
+            };
+        CallNote.ToolTip = translate ? (DataContext as SettingsViewModel)?.TranslateModeNote : null;
+    }
+
+    // ---- The last scene and the last words ----
+
+    private string? _sceneId;
+    private string? _scenePath;
+    private bool _sceneIsQuote;
+    private (string Text, string Language)? _speak;
+    private IReadOnlyList<Func<Button>> _film = [];
+    private int _columns;
+
+    /// <summary>The newest word with a frame is the scene, the next ones the row under it; no frames at all - the newest word alone.</summary>
     private void FillWords(IReadOnlyList<SavedWord> words, LibraryStats stats)
     {
+        var recent = words.OrderByDescending(w => w.LastSeenUtc).Select(w => new WordEntry(w, GameName)).ToList();
+        var scene = recent.FirstOrDefault(w => File.Exists(w.ShotPath)) ?? recent.FirstOrDefault();
+        ShowPanels(scene is null ? EmptyPanel : WordPanel, scene is null ? null : scene.Word.Id, quote: false);
+        FilmTitle.Text = "Последние слова";
+        AllLink.Content = words.Count == 1 ? "Открыть словарь" : $"Все {words.Count.ToString("N0", Russian)} {Plural(words.Count, "слово", "слова", "слов")}";
+        AllLink.ToolTip = stats.AddedThisWeek > 0 ? $"+{stats.AddedThisWeek} за неделю" : "за неделю новых нет";
+        _film = recent.Where(w => w != scene).Take(6).Select(w => (Func<Button>)(() => WordShot(w))).ToList();
+        FillFilm();
+        if (scene is null)
+        {
+            EmptyNote.Text = $"Наведи курсор на слово в игре и нажми {Settings.KeyCaps.Display(_services!.Settings.Hotkey)} - слово попадёт сюда.";
+            ShowScene(null, null);
+            return;
+        }
+        var fonts = UiFonts.For(scene.Word.Language);
+        WordWhere.Text = Where(scene.Game, scene.Word.LastSeenUtc);
+        SceneWord.Text = scene.Headword;
+        SceneReading.Text = scene.Reading == scene.Headword ? null : scene.Reading;
+        SceneWord.FontFamily = SceneReading.FontFamily = SceneLine.FontFamily = fonts;
+        SceneReading.Visibility = Shown(!string.IsNullOrEmpty(SceneReading.Text));
+        SceneMeta.Text = scene.Meta;
+        var translation = scene.HereTranslation ?? scene.Translation;
+        SceneTranslation.Text = translation;
+        SceneTranslation.Visibility = Shown(!string.IsNullOrWhiteSpace(translation));
+        Mark(SceneLine, scene.ContextText, scene.ContextOffset, scene.SurfaceLength);
+        SceneLine.Visibility = Shown(!string.IsNullOrWhiteSpace(scene.ContextText));
+        Underline(SceneLineTranslation, scene.ContextTranslation,
+            LineMatch.Find(translation, scene.ContextTranslation) ?? LineMatch.Find(scene.Translation, scene.ContextTranslation));
+        SceneLineTranslation.Visibility = Shown(!string.IsNullOrWhiteSpace(scene.ContextTranslation));
+        SceneNote.Text = scene.UsageNote;
+        SceneNote.Visibility = SceneNoteLabel.Visibility = Shown(!string.IsNullOrWhiteSpace(scene.UsageNote));
+        SceneMeaning.Text = scene.Definition ?? scene.DefinitionTranslation;
+        SceneMeaning.Visibility = SceneMeaningLabel.Visibility = Shown(!string.IsNullOrWhiteSpace(SceneMeaning.Text));
+        var word = (scene.Headword, scene.Word.Language);
+        if (_speak != word) SpeakNote.Visibility = Visibility.Collapsed;
+        _speak = word;
+        ShowScene(scene.ShotPath, scene.WordBox);
+    }
+
+    /// <summary>«Только перевод»: the same page of lines instead of words.</summary>
+    private void FillQuotes(IReadOnlyList<Quote> quotes)
+    {
+        var recent = quotes.Select(q => new QuoteEntry(q, GameName(q.AppExe, q.WindowTitle))).ToList(); // newest first
+        var scene = recent.FirstOrDefault(q => File.Exists(q.ShotPath)) ?? recent.FirstOrDefault();
+        ShowPanels(scene is null ? EmptyPanel : QuotePanel, scene?.Quote.Id, quote: true);
+        FilmTitle.Text = "Последние реплики";
+        AllLink.Content = quotes.Count == 1 ? "Открыть цитаты" : $"Все {quotes.Count.ToString("N0", Russian)} {Plural(quotes.Count, "цитата", "цитаты", "цитат")}";
+        AllLink.ToolTip = null;
+        _film = recent.Where(q => q != scene).Take(6).Select(q => (Func<Button>)(() => QuoteShot(q))).ToList();
+        FillFilm();
+        if (scene is null)
+        {
+            EmptyNote.Text = _services!.Settings.Quotes.Save
+                ? $"Нажми {Settings.KeyCaps.Display(_services.Settings.Hotkey)} в игре - переведённые реплики попадут сюда."
+                : "Реплики не сохраняются: это выключено в настройках \"Словарь и Anki\".";
+            ShowScene(null, null);
+            return;
+        }
+        QuoteWhere.Text = Where(scene.Game, scene.Quote.SeenUtc);
+        QuoteTranslation.Text = scene.Translation;
+        QuoteTranslation.Visibility = Shown(!string.IsNullOrWhiteSpace(scene.Translation));
+        QuoteText.Text = scene.Text;
+        QuoteText.FontFamily = scene.TextFont;
+        PlateText.Text = scene.Translation;
+        ShowScene(scene.ShotPath, scene.Box);
+    }
+
+    private void ShowPanels(FrameworkElement shown, string? id, bool quote)
+    {
+        (_sceneId, _sceneIsQuote) = (id, quote);
+        foreach (var panel in new[] { WordPanel, QuotePanel, EmptyPanel }) panel.Visibility = Shown(panel == shown);
+        Film.Visibility = Shown(id is not null);
+    }
+
+    /// <summary>The big frame; without one the words take the whole width.</summary>
+    private void ShowScene(string? path, PixelRect? box)
+    {
+        _scenePath = File.Exists(path) ? path : null;
+        ShotBox.Visibility = Shown(_scenePath is not null);
+        if (_scenePath is null) Shot.Show(null, null, false);
+        else ShowFrame(Shot, _scenePath, 1920, box, ring: !_sceneIsQuote);
+        PlacePlate();
+    }
+
+    /// <summary>The row of the last words: as many as the width shows, no more pictures are read.</summary>
+    private void FillFilm()
+    {
+        if (_columns == 0) return; // before the first layout: Fit fills it
         Recent.Children.Clear();
-        if (words.Count == 0)
+        Recent.Columns = _columns;
+        foreach (var item in _film.Take(_columns)) Recent.Children.Add(item());
+        if (_film.Count == 0) Recent.Visibility = FilmTitle.Visibility = Visibility.Collapsed;
+        else Recent.Visibility = FilmTitle.Visibility = Visibility.Visible;
+    }
+
+    private Button WordShot(WordEntry w)
+    {
+        var font = UiFonts.For(w.Word.Language);
+        var head = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        head.Inlines.Add(new Run(w.Headword) { FontSize = 16, FontWeight = FontWeights.SemiBold, FontFamily = font });
+        if (!string.IsNullOrEmpty(w.Reading) && w.Reading != w.Headword)
         {
-            WordsTotal.Text = "Пока пусто";
-            WordsNote.Text = $"Наведи курсор на слово в игре и нажми {_services!.Settings.Hotkey} - слово попадёт сюда.";
-            return;
+            var reading = new Run("  " + w.Reading) { FontSize = 13, FontFamily = font };
+            reading.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+            head.Inlines.Add(reading);
         }
-        WordsTotal.Text = $"{words.Count.ToString("N0", Russian)} {Plural(words.Count, "слово", "слова", "слов")}";
-        WordsNote.Text = stats.AddedThisWeek > 0 ? $"+{stats.AddedThisWeek} за неделю" : "за неделю новых нет";
-        foreach (var w in words.OrderByDescending(w => w.LastSeenUtc).Take(10))
-        {
-            var chip = new Border
+        var line = Small(font);
+        // The word stays in the two lines shown, however long the replica before it is.
+        var (text, offset) = Highlight.Near(w.ContextText ?? "", w.ContextOffset, w.SurfaceLength, w.Word.Language is "ja" or "zh" or "ko" ? 28 : 56);
+        Mark(line, text, offset, w.SurfaceLength);
+        var id = w.Word.Id;
+        return ShotButton(w.ShotPath, w.WordBox, w.Game, w.Headword, () => OpenWord?.Invoke(id),
+            head, new TextBlock { Text = w.HereTranslation ?? w.Translation, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis }, line);
+    }
+
+    private Button QuoteShot(QuoteEntry q)
+    {
+        var line = Small(q.TextFont);
+        line.Text = q.Text;
+        var id = q.Quote.Id;
+        return ShotButton(q.ShotPath, q.Box, q.Game, q.Translation ?? q.Text, () => OpenQuote?.Invoke(id),
+            new TextBlock
             {
-                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(11, 5, 11, 6),
-                Margin = new Thickness(0, 0, 8, 8), Cursor = Cursors.Hand, ToolTip = w.Translation,
-                Child = new TextBlock { Text = w.Headword, FontSize = 14, FontFamily = UiFonts.For(w.Language) },
+                Text = q.Translation, FontWeight = FontWeights.Medium, LineHeight = 20, MaxHeight = 40, TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            }, line);
+    }
+
+    /// <summary>The original line under a small frame: two lines, muted.</summary>
+    private static TextBlock Small(FontFamily font)
+    {
+        var line = new TextBlock
+        {
+            FontSize = 13, LineHeight = 20, MaxHeight = 40, FontFamily = font, Margin = new Thickness(0, 5, 0, 0),
+            TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        line.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        return line;
+    }
+
+    /// <summary>A small frame, closer to the word than the whole screen, and what stands under it; the game's name in place of a missing frame.</summary>
+    private Button ShotButton(string? path, PixelRect? box, string? game, string name, Action open, params TextBlock[] texts)
+    {
+        var shot = new GameShot { Zoom = 1.35, Radius = 6 };
+        shot.SetResourceReference(GameShot.BlankProperty, "Well");
+        var picture = new Grid { Margin = new Thickness(0, 0, 0, 9) };
+        picture.Children.Add(shot);
+        if (File.Exists(path)) ShowFrame(shot, path, 480, box, ring: false);
+        else
+        {
+            var note = new TextBlock
+            {
+                Text = game ?? "Кадра нет", FontSize = 13, Margin = new Thickness(14), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             };
-            chip.SetResourceReference(Border.BackgroundProperty, "Band");
-            chip.SetResourceReference(Border.BorderBrushProperty, "Rule");
-            var id = w.Id;
-            chip.MouseLeftButtonUp += (_, _) => OpenWord?.Invoke(id);
-            Recent.Children.Add(chip);
+            note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            picture.Children.Add(note);
+        }
+        var stack = new StackPanel();
+        stack.Children.Add(picture);
+        foreach (var text in texts.Where(t => t.Inlines.Count > 0)) stack.Children.Add(text);
+        var button = new Button { Style = (Style)FindResource("ShotButton"), Margin = new Thickness(0, 0, 20, 0), Content = stack };
+        System.Windows.Automation.AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => open();
+        return button;
+    }
+
+    // The frames on the page, read off the UI thread and kept while they are shown: a refresh does not read them again.
+    private readonly Dictionary<(string Path, int Width), Task<GameFrame?>> _frames = [];
+    private readonly HashSet<(string Path, int Width)> _used = [];
+
+    private async void ShowFrame(GameShot shot, string path, int width, PixelRect? box, bool ring)
+    {
+        var key = (path, width);
+        _used.Add(key);
+        if (!_frames.TryGetValue(key, out var reading))
+            _frames[key] = reading = Task.Run(() => ImageFiles.Frame(path, width));
+        try
+        {
+            if (!reading.IsCompleted) shot.Show(null, null, false);
+            var frame = await reading;
+            if (shot == Shot && _scenePath != path) return; // another scene meanwhile
+            shot.Show(frame, box, ring);
+            if (shot == Shot) PlacePlate();
+        }
+        catch (Exception ex)
+        {
+            _frames.Remove(key);
+            _services?.Log.Error("Home page: a frame", ex);
         }
     }
 
-    /// <summary>
-    /// The weeks the row has room for: what is left after the companion's card (<see cref="CompanionNeed"/>), in whole
-    /// weeks; the map is drawn again when that changes.
-    /// </summary>
-    private void FitHeat()
+    /// <summary>Snapshots: waits for the frames being read; the next layout pass shows them.</summary>
+    internal void FinishFrames() => Task.WaitAll([.. _frames.Values]);
+
+    private void OnShotSized(object sender, SizeChangedEventArgs e) => PlacePlate();
+
+    /// <summary>«Только перевод»: the translation's plate under its line, over it at the bottom edge; no plate where it would hide the line.</summary>
+    private void PlacePlate()
     {
-        if (Lower.ActualWidth <= 0)
+        Plate.Visibility = Visibility.Collapsed;
+        if (!_sceneIsQuote || string.IsNullOrWhiteSpace(PlateText.Text) || Shot.ActualWidth <= 0 || Shot.BoxPlace() is not { } line) return;
+        const double Edge = 12, Gap = 6;
+        double w = Shot.ActualWidth, h = Shot.ActualHeight;
+        Plate.MaxWidth = Math.Min(Math.Max(line.Width + 28, 360), w - 2 * Edge);
+        Plate.Visibility = Visibility.Hidden; // a collapsed element measures as nothing
+        Plate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = Plate.DesiredSize;
+        var top = line.Bottom + Gap + size.Height <= h - Gap ? line.Bottom + Gap : line.Top - Gap - size.Height;
+        if (top < Gap)
+        {
+            Plate.Visibility = Visibility.Collapsed;
             return;
-        var weeks = Math.Clamp((int)((Lower.ActualWidth - CompanionNeed() - AroundWeeks) / WeekWidth), FewestWeeks, MostWeeks);
-        if (weeks == _weeks)
-            return;
-        _weeks = weeks;
-        if (_heat is { } h)
-            FillHeat(h.Activity, h.Series, h.Today, h.Goal);
+        }
+        Canvas.SetLeft(Plate, Math.Round(Math.Clamp(line.Left - 14, Edge, Math.Max(Edge, w - Edge - size.Width))));
+        Canvas.SetTop(Plate, Math.Round(top));
+        Plate.Visibility = Visibility.Visible;
     }
 
-    /// <summary>
-    /// The companion card's width with every companion at its full 2x scale: the widest sprite of the catalog in screen
-    /// pixels, its margins, the room beside it and the card's own edges. A fixed width fitted 2B (238 px) and halved
-    /// the wider ones (the user, 2026-10-04: "Остальных скукожило").
-    /// </summary>
-    private double CompanionNeed()
+    /// <summary>"Hades II, сегодня в 05:41".</summary>
+    private static string Where(string? game, DateTime utc) => string.IsNullOrEmpty(game) ? When(utc.ToLocalTime()) : $"{game}, {When(utc.ToLocalTime())}";
+
+    private static string When(DateTime at) =>
+        (at.Date == DateTime.Today ? "сегодня" : at.Date == DateTime.Today.AddDays(-1) ? "вчера"
+            : at.ToString(at.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Russian)) + at.ToString(" в HH:mm", Russian);
+
+    /// <summary>The line with the word highlighted, as on the card.</summary>
+    private static void Mark(TextBlock target, string? text, int offset, int length)
     {
-        var widest = _services?.Companions?.Catalog.All.Select(c => c.Width).DefaultIfEmpty(0).Max() ?? 0;
-        if (widest == 0)
-            widest = 262; // no catalog: the widest of the eleven
-        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
-        return Math.Ceiling(widest * Sprite.MaxScale / dpi) + Sprite.Margin.Left + Sprite.Margin.Right + Sprite.Beside
-               + 2 * 25 + 4;
+        target.Inlines.Clear();
+        foreach (var part in Highlight.Split(text, offset, length))
+        {
+            // Narrow no-break spaces keep the plate's edges off the letters.
+            var run = new Run(part.IsWord ? $"\u202F{part.Text}\u202F" : part.Text);
+            if (part.IsWord)
+            {
+                run.FontWeight = FontWeights.SemiBold;
+                run.SetResourceReference(TextElement.BackgroundProperty, "MarkBg");
+                run.SetResourceReference(TextElement.ForegroundProperty, "MarkInk");
+            }
+            target.Inlines.Add(run);
+        }
+    }
+
+    /// <summary>The translated line with the word's translation underlined, where it is found (as on the card).</summary>
+    private static void Underline(TextBlock target, string? line, (int Start, int Length)? word)
+    {
+        target.Inlines.Clear();
+        if (string.IsNullOrEmpty(line)) return;
+        foreach (var part in word is var (start, length) ? Highlight.Split(line, start, length) : [new HighlightPart(line, false)])
+        {
+            var run = new Run(part.Text);
+            if (part.IsWord)
+                run.TextDecorations =
+                [
+                    new TextDecoration
+                    {
+                        Location = TextDecorationLocation.Underline, PenOffset = 2.5, PenOffsetUnit = TextDecorationUnit.Pixel,
+                        PenThicknessUnit = TextDecorationUnit.Pixel, Pen = new Pen { Thickness = 1.5 },
+                    },
+                ];
+            target.Inlines.Add(run);
+        }
+        foreach (var run in target.Inlines.OfType<Run>().Where(r => r.TextDecorations is { Count: > 0 }))
+            System.Windows.Data.BindingOperations.SetBinding(run.TextDecorations[0].Pen, Pen.BrushProperty,
+                new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = target });
+    }
+
+    private void OnOpenScene(object sender, RoutedEventArgs e)
+    {
+        if (_sceneId is not { } id) return;
+        if (_sceneIsQuote) OpenQuote?.Invoke(id);
+        else OpenWord?.Invoke(id);
+    }
+
+    private async void OnSpeak(object sender, RoutedEventArgs e)
+    {
+        if (_services is not { } services || _speak is not { } word) return;
+        try
+        {
+            var said = await services.Speech.SpeakAsync(word.Text, word.Language);
+            SpeakNote.Text = $"Нет голоса для языка \"{LanguageName(word.Language)}\" - Параметры -> Время и язык -> Речь.";
+            SpeakNote.Visibility = Shown(!said && _speak == word);
+        }
+        catch (Exception ex)
+        {
+            services.Log.Error("Home page: speech", ex);
+        }
+    }
+
+    // ---- The layout by the window ----
+
+    private bool? _narrow;
+
+    /// <summary>
+    /// Everything that follows the page's size: one column or two, the big frame (all of the first screen but the room for
+    /// the last words), the weeks on the day map, the companion's scale.
+    /// </summary>
+    private void Fit()
+    {
+        if (ActualWidth <= 0) return;
+        var catalog = _services?.Companions?.Catalog;
+        var sprite = (catalog?.All.Select(c => c.Width).DefaultIfEmpty(0).Max() ?? 0) * FullScale / Scale;
+        var side = Math.Max(SideWidth, Math.Ceiling(sprite) + 2); // the widest companion at its full scale, and the edge
+        var narrow = ActualWidth - side < LeastMain;
+        Arrange(narrow);
+        if (!narrow) Side.Width = side;
+
+        var inner = ActualWidth - Main.Margin.Left - Main.Margin.Right - (narrow ? 0 : side);
+        var gap = narrow ? 28 : SceneGap;
+        var framed = _scenePath is not null;
+        // The rest of the page stays in sight when the frame gives up a little of its height for it.
+        var rest = narrow ? 0 : Main.Margin.Top + Main.Margin.Bottom + Room(Film) + Room(Lower);
+        var tall = Math.Clamp(ActualHeight - rest, ActualHeight * 0.44, ActualHeight * 0.56);
+        var shot = framed ? Math.Floor(Math.Min(inner - gap - Math.Clamp(inner * 0.36, 340, WordsWidth), Math.Max(260, tall) * 16 / 9)) : 0;
+        ShotColumn.Width = new GridLength(shot);
+        ShotGap.Width = new GridLength(framed ? gap : 0);
+        var beside = framed ? inner - gap - shot : inner;
+        WordPanel.MaxWidth = QuotePanel.MaxWidth = framed ? double.PositiveInfinity : 760;
+        WordPanel.HorizontalAlignment = QuotePanel.HorizontalAlignment = framed ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        var big = beside >= 450;
+        SceneWord.FontSize = big ? 46 : 36;
+        SceneTranslation.FontSize = big ? 30 : 24;
+        // The first screen of a small window keeps the scene and the last words; the rest of the word is in the dictionary.
+        SceneDetails.Visibility = Shown(!narrow || !framed);
+
+        var columns = narrow ? 4 : 6;
+        if (columns != _columns)
+        {
+            _columns = columns;
+            FillFilm();
+        }
+        var map = narrow ? inner : inner - 230 - 260 - 2 * 48;
+        var weeks = Math.Clamp((int)(map / LeastWeek), FewestWeeks, MostWeeks);
+        if (weeks != _weeks)
+        {
+            _weeks = weeks;
+            if (_heat is { } h) FillHeat(h.Activity, h.Series, h.Today, h.Goal);
+        }
+
+        // One scale for every companion, from the tallest: the full one, or half where the feet would leave the window.
+        var figure = (catalog?.TallestHeight ?? 0) / Scale;
+        var scale = FullScale;
+        if (narrow)
+        {
+            SideGrid.MinHeight = CompanionPanel.MinHeight = 0;
+            CompanionPanel.Width = Math.Min(inner, NarrowInfo - 60 + Math.Ceiling(sprite));
+        }
+        else
+        {
+            var info = CompanionInfo.Margin.Top + CompanionInfo.ActualHeight;
+            var dev = CompanionDev.IsVisible ? CompanionDev.ActualHeight + CompanionDev.Margin.Top : 0;
+            var room = ActualHeight - Tools.ActualHeight - Tools.Margin.Top - Math.Max(info - dev, SpeechBubble.Room);
+            if (room < figure * FullScale) scale = 1;
+            SideGrid.MinHeight = ActualHeight;
+            CompanionPanel.Width = double.NaN;
+            CompanionPanel.MinHeight = Math.Ceiling(Math.Max(info, SpeechBubble.Room) + figure * scale);
+        }
+        if (Sprite.MaxScale != scale)
+        {
+            Sprite.MaxScale = scale;
+            Sprite.InvalidateMeasure();
+            Sprite.InvalidateVisual();
+        }
+        PlaceBubble();
+    }
+
+    private const double NarrowInfo = 230;
+
+    /// <summary>The height a block of the page takes with its margin; it never depends on the frame's.</summary>
+    private static double Room(FrameworkElement block) =>
+        block.Visibility == Visibility.Visible ? block.ActualHeight + block.Margin.Top + block.Margin.Bottom : 0;
+
+    /// <summary>The blocks of the right column stand there, or in a narrow window under the last words, the companion at the end.</summary>
+    private void Arrange(bool narrow)
+    {
+        if (_narrow == narrow) return;
+        _narrow = narrow;
+        foreach (var panel in new Panel[] { SideGrid, Main })
+        {
+            panel.Children.Remove(Tools);
+            panel.Children.Remove(CompanionPanel);
+        }
+        if (narrow)
+        {
+            Main.Children.Insert(Main.Children.IndexOf(Film) + 1, Tools);
+            Main.Children.Add(CompanionPanel);
+        }
+        else
+        {
+            SideGrid.Children.Add(Tools);
+            SideGrid.Children.Add(CompanionPanel);
+        }
+        Side.Visibility = Shown(!narrow);
+        Main.Margin = narrow ? new Thickness(32, 22, 32, 0) : new Thickness(40, 30, 44, 16);
+
+        var star = new GridLength(1, GridUnitType.Star);
+        ToolsGap.Width = new GridLength(narrow ? 44 : 0);
+        ToolsSecond.Width = narrow ? star : new GridLength(0);
+        Grid.SetRow(AiBlock, narrow ? 0 : 1);
+        Grid.SetRowSpan(AiBlock, narrow ? 2 : 1);
+        Grid.SetColumn(AiBlock, narrow ? 2 : 0);
+        Grid.SetRow(StudyPanel, narrow ? 1 : 2);
+        Tools.Margin = narrow ? new Thickness(0, 28, 0, 0) : new Thickness(36, 30, 40, 0);
+        ToolLines();
+
+        NumbersColumn.Width = narrow ? star : new GridLength(230);
+        LanguagesGap.Width = new GridLength(narrow ? 0 : 48);
+        LanguagesColumn.Width = new GridLength(narrow ? 0 : 260);
+        Grid.SetColumnSpan(DaysBlock, narrow ? 5 : 1);
+        Grid.SetRow(Numbers, narrow ? 1 : 0);
+        Grid.SetColumn(Numbers, narrow ? 0 : 2);
+        Grid.SetRow(LanguagesPanel, narrow ? 1 : 0);
+        Grid.SetColumn(LanguagesPanel, narrow ? 2 : 4);
+        Lower.Margin = new Thickness(0, narrow ? 28 : 26, 0, 0);
+        Numbers.Margin = LanguagesPanel.Margin = new Thickness(0, narrow ? 24 : 0, 0, 0);
+
+        CompanionInfo.Margin = narrow ? new Thickness(0, 30, 0, 0) : new Thickness(36, 22, 40, 0);
+        CompanionInfo.MaxWidth = narrow ? NarrowInfo : double.PositiveInfinity;
+        Sprite.Margin = new Thickness(0, narrow ? 30 : 0, 0, 0);
+        Sprite.HorizontalAlignment = narrow ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+    }
+
+    /// <summary>The right column's blocks are parted by lines; under the words they stand apart as they are.</summary>
+    private void ToolLines()
+    {
+        var narrow = _narrow == true;
+        CallBlock.Margin = new Thickness(0, 0, 0, narrow ? 0 : 22);
+        AiBlock.BorderThickness = narrow ? new Thickness(0) : new Thickness(0, 1, 0, StudyPanel.Visibility == Visibility.Visible ? 0 : 1);
+        AiBlock.Padding = narrow ? new Thickness(0) : new Thickness(0, 20, 0, 22);
+        StudyPanel.BorderThickness = narrow ? new Thickness(0) : new Thickness(0, 1, 0, 1);
+        StudyPanel.Padding = narrow ? new Thickness(0, 24, 0, 0) : new Thickness(0, 14, 0, 14);
     }
 
     /// <summary>
@@ -711,11 +1162,6 @@ public partial class HomePage : UserControl
         _heat = (activity, series, today, goal);
         var weeks = _weeks;
         Heat.Columns = weeks;
-        // The card's width from its weeks, not from its content: a language bar (ProgressBar) keeps the width it was
-        // last laid out at, and an Auto column measured by it would never narrow again after a wide window.
-        HeatPanel.Width = weeks * WeekWidth + AroundWeeks - HeatPanel.Margin.Right;
-        HeatCaption.Text = weeks >= 52 ? "ДНИ С GLOSSA, ГОД" : weeks <= FewestWeeks ? "ДНИ С GLOSSA, ПОЛГОДА"
-            : $"ДНИ С GLOSSA, {(int)Math.Round(weeks * 7 / 30.44)} МЕСЯЦЕВ";
         Heat.Children.Clear();
         var byDay = activity.ToDictionary(d => d.Day);
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
@@ -725,7 +1171,7 @@ public partial class HomePage : UserControl
             {
                 var day = start.AddDays(week * 7 + row);
                 var date = day.ToString("d MMMM", Russian);
-                if (day > today) Heat.Children.Add(new Border { Width = 16, Height = 16, Margin = new Thickness(2) });
+                if (day > today) Heat.Children.Add(new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4) });
                 else if (series.Frozen.Contains(day)) Heat.Children.Add(Frozen($"{date}: заморозка - серия не прервалась"));
                 else
                 {
@@ -735,7 +1181,7 @@ public partial class HomePage : UserControl
                         : $"{date}: {(points >= goal ? "полный день" : $"{points} из {goal}")} ({What(a!)})"));
                 }
             }
-        HeatNote.Text = $"крайний справа - полный день, {goal} {Plural(goal, "действие", "действия", "действий")}; обведён - пропуск, который закрыла заморозка";
+        HeatNote.Text = $"больше, полный день - {goal} {Plural(goal, "действие", "действия", "действий")}";
     }
 
     /// <summary>Paler below a full day: a third, two thirds, nearly there; full days are the darkest.</summary>
@@ -754,20 +1200,28 @@ public partial class HomePage : UserControl
 
     private static Border Frozen(string tip)
     {
-        var cell = new Border { Width = 16, Height = 16, Margin = new Thickness(2), CornerRadius = new CornerRadius(3), ToolTip = tip, BorderThickness = new Thickness(1.5) };
+        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), ToolTip = tip, BorderThickness = new Thickness(1.5) };
         cell.SetResourceReference(Border.BorderBrushProperty, "Ink");
         return cell;
     }
 
     private static Border Cell(int level, string? tip)
     {
-        var cell = new Border { Width = 16, Height = 16, Margin = new Thickness(2), CornerRadius = new CornerRadius(3), ToolTip = tip };
+        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), ToolTip = tip };
         if (level == 0) cell.SetResourceReference(Border.BackgroundProperty, "Well");
         else
         {
             cell.SetResourceReference(Border.BackgroundProperty, "Ink");
             cell.Opacity = level switch { 1 => 0.25, 2 => 0.45, 3 => 0.7, _ => 1 };
         }
+        return cell;
+    }
+
+    private static Border LegendCell(int level)
+    {
+        var cell = Cell(level, null);
+        cell.Width = cell.Height = 12;
+        cell.Margin = new Thickness(0, 0, 6, 0);
         return cell;
     }
 
@@ -778,16 +1232,21 @@ public partial class HomePage : UserControl
         var max = rows.Count == 0 ? 1 : rows.Max(r => r.Count);
         foreach (var (name, count) in rows)
         {
-            var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
-            var label = new TextBlock { Text = name, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var bar = new ProgressBar { Maximum = max, Value = count, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
-            var number = new TextBlock { Text = count.ToString(Russian), FontSize = 13.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            foreach (var width in new[] { new GridLength(92), new GridLength(count, GridUnitType.Star), new GridLength(max - count, GridUnitType.Star), new GridLength(40) })
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            var label = new TextBlock { Text = name, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var track = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Center };
+            track.SetResourceReference(Border.BackgroundProperty, "Well");
+            var bar = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Center };
+            bar.SetResourceReference(Border.BackgroundProperty, "Ink");
+            var number = new TextBlock { Text = count.ToString("N0", Russian), FontSize = 13.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(track, 1);
+            Grid.SetColumnSpan(track, 2);
             Grid.SetColumn(bar, 1);
-            Grid.SetColumn(number, 2);
+            Grid.SetColumn(number, 3);
             row.Children.Add(label);
+            row.Children.Add(track);
             row.Children.Add(bar);
             row.Children.Add(number);
             target.Children.Add(row);
@@ -819,14 +1278,15 @@ public partial class HomePage : UserControl
     {
         var n = session.Cards.Count;
         var minutes = Math.Max(1, (int)Math.Ceiling(n * stats.SecondsPerCard / 60.0));
-        StudyTotal.Text = n > 0 ? $"{n} {Plural(n, "карточка", "карточки", "карточек")} на сегодня, около {minutes} мин" : "На сегодня всё";
         var parts = new List<string>();
         if (session.Pinned.Count > 0) parts.Add($"{session.Pinned.Count} не могу запомнить");
         if (session.Due.Count > 0) parts.Add($"{session.Due.Count} по расписанию");
         if (session.New.Count > 0) parts.Add($"{session.New.Count} {Plural(session.New.Count, "новое", "новых", "новых")}");
         if (stats.Streak > 0) parts.Add($"{StudyLabels.Days(stats.Streak)} подряд с учёбой");
-        StudyNote.Text = parts.Count > 0 ? string.Join(", ", parts) : "Слова для учёбы появятся после поиска в игре.";
-        StudyButton.Content = n > 0 ? "Начать учёбу" : "Открыть учёбу";
+        StudyLine.Text = n > 0 ? $"Учёба: {n} {Plural(n, "карточка", "карточки", "карточек")}, {minutes} мин"
+            : parts.Count > 0 ? "Учёба: на сегодня всё" : "Учёба: слова появятся после поиска в игре";
+        StudyLine.ToolTip = parts.Count > 0 ? string.Join(", ", parts) : null;
+        StudyButton.Content = n > 0 ? "Начать" : "Открыть";
         var today = LibraryStats.Day(DateTime.UtcNow);
         if (_cardsLeft != n || _cardsDay != today)
         {

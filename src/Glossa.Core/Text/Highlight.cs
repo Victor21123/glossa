@@ -25,6 +25,20 @@ public static class Highlight
         return parts;
     }
 
+    /// <summary>
+    /// The line for a place with room for about <paramref name="room"/> characters: from its start when the word fits there,
+    /// else from "..." a little before the word. Returns the text and where the word is in it.
+    /// </summary>
+    public static (string Text, int Offset) Near(string text, int offset, int length, int room)
+    {
+        if (offset < 0 || offset + length <= room || offset + length > text.Length) return (text, offset);
+        var from = Math.Max(0, offset - room / 3);
+        var space = text.IndexOf(' ', Math.Max(0, from - 1));
+        if (space >= 0 && space < offset) from = space + 1; // a whole word first
+        while (CutsInside(text, from)) from--;
+        return from == 0 ? (text, offset) : ("..." + text[from..], offset - from + 3);
+    }
+
     /// <summary>True when a cut before <paramref name="at"/> would split a surrogate pair or part a mark from its letter.</summary>
     private static bool CutsInside(string text, int at)
     {

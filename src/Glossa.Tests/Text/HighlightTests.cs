@@ -92,4 +92,18 @@ public class HighlightTests
             [new HighlightPart("café", true), new HighlightPart(" au lait", false)],
             Highlight.Split(line, 0, 5));
     }
+
+    [Theory]
+    [InlineData("I'd reconsider the offer.", 4, 10, 56, "I'd reconsider the offer.")]
+    [InlineData("You can't do that. Listen to me: you can't arrest me.", 43, 6, 30, "...you can't arrest me.")]
+    [InlineData("そいつらが自分から進んで俺様を守ったんだよ。", 12, 2, 12, "...ら進んで俺様を守ったんだよ。")]
+    [InlineData("No word here", -1, 3, 5, "No word here")]
+    [InlineData("Too short", 7, 9, 5, "Too short")]
+    public void Near_starts_a_long_line_shortly_before_the_word(string line, int offset, int length, int room, string expected)
+    {
+        var (text, at) = Highlight.Near(line, offset, length, room);
+
+        Assert.Equal(expected, text);
+        if (offset >= 0 && offset + length <= line.Length) Assert.Equal(line.Substring(offset, length), text.Substring(at, length));
+    }
 }

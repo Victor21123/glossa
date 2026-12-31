@@ -43,6 +43,11 @@ public partial class MainWindow : Window
             if (_library.Items.FirstOrDefault(w => w.Word.Id == id) is { } entry) _library.Selected = entry;
             ShowTab(MainTab.Words);
         };
+        HomePage.OpenQuote += id =>
+        {
+            if (QuotesPage.Model is { } quotes && quotes.Items.FirstOrDefault(q => q.Quote.Id == id) is { } entry) quotes.Selected = entry;
+            ShowDictionary(quotes: true);
+        };
         HomePage.OpenSettings += section =>
         {
             NavSettings.IsChecked = true;

@@ -215,6 +215,11 @@ internal static class CardSnapshots
         services.Report(new Lookup.LookupReport(DateTime.Now, "Alt+Q", "слово \"reconsider\", 3,0 с", true, 3.04, "gemma26b",
             new Lookup.LookupStages(18, 362, 364, 372, 1076, 3040)));
 
+#if DEBUG
+        RenderHome(folder, theme, data, settings, (own, companions) => new AppServices(() => settings, _ => { }, own, keys, services.Speech, services.Ai,
+            dictionaries, () => null, () => { }, http, http, http, theme, log) { Games = services.Games, Companions = companions(own, log), Updates = services.Updates });
+#endif
+
         foreach (var themeName in new[] { "dark", "light" })
         {
             theme.Apply(themeName);
@@ -226,13 +231,13 @@ internal static class CardSnapshots
             window.CloseModal();
 #endif
             SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min.png"), 1100, 700); // the smallest window
-            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min-companion.png"), 1100, 1500); // its companion
+            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min-companion.png"), 1100, 1900); // the whole page
             window.HomePage.Say(Glossa.Core.Companions.SpeechEvents.StudyDue); // the speech bubble on the snapshot
-            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion.png"), 2048, 1700); // the whole page, the companion in it
+            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion.png"));
 #if DEBUG
             window.HomePage.ShowAdmin(true); // the admin menu beside the companion
             window.HomePage.Say(Glossa.Core.Companions.SpeechEvents.StudyDue);
-            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-admin.png"), 2048, 1700);
+            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-admin.png"));
             window.HomePage.ShowAdmin(false);
 #endif
             // The bubble over other heads: a flask raised higher (Уэно), the tallest (Геральт), a scythe over the head
@@ -242,8 +247,8 @@ internal static class CardSnapshots
                 keeper.Pick(id, DateTime.UtcNow.AddDays(-4));
                 window.HomePage.Refresh();
                 window.HomePage.Say(Glossa.Core.Companions.SpeechEvents.StudyDue);
-                SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-{id}.png"), 2048, 1700);
-                SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min-companion-{id}.png"), 1100, 1500);
+                SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-{id}.png"));
+                SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min-companion-{id}.png"), 1100, 1900);
             }
             // Caught forged (the snapshots' own library, changed by hand): the grey silhouette and the last words.
             using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Glossa.Core.Config.DataPaths.Library};Pooling=False"))
@@ -255,7 +260,7 @@ internal static class CardSnapshots
             }
             window.HomePage.Refresh();
             window.HomePage.Say(Glossa.Core.Companions.SpeechEvents.Leave);
-            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-away.png"), 2048, 1700);
+            SaveWindow(window, Path.Combine(folder, $"home-{themeName}-companion-away.png"));
             keeper.Pick("estelle", DateTime.UtcNow.AddDays(-4)); // the admin's pick ends the week away
             window.HomePage.Refresh();
             window.ShowTab(MainTab.Words);
@@ -528,6 +533,156 @@ internal static class CardSnapshots
             trayUpdate.Close();
         }
     }
+
+#if DEBUG
+    /// <summary>
+    /// «Главная» as on the approved mockup (2026-12-31), with libraries of its own: full, without frames, empty, only lines.
+    /// Drawn at 125%, the user's monitor: 2048x1152 points, the default window and the smallest one.
+    /// </summary>
+    private static void RenderHome(string folder, ThemeManager theme, string data, AppSettings settings,
+        Func<Glossa.Core.Library.LibraryStore, Func<Glossa.Core.Library.LibraryStore, Glossa.Core.Logging.ILog, Glossa.Core.Companions.CompanionKeeper?>, AppServices> services)
+    {
+        const double scale = 1.25;
+        var now = DateTime.UtcNow;
+        (string Lang, string Word, string? Reading, string Translation, string Pos, string Level, string Line, string LineRu, string Game, string? Note)[] words =
+        [
+            ("en", "reconsider", null, "передумать", "глагол", "B2", "I always thought... if I could just train harder than you, she'd reconsider. And give the task to me.",
+                "Я всегда думала... тренируйся я упорнее тебя, она бы передумала. И поручила это мне.", "Hades II", "изменить решение и выбрать её"),
+            ("ja", "合体", "がったい", "сливаться, объединяться", "сущ.", "N4", "スライムたちが どんどん 合体していく！", "Слаймы всё больше сливаются воедино!", "Dragon Quest XI S", "слаймы собираются в одного большого"),
+            ("ja", "俺様", "おれさま", "я (высокомерно)", "мест.", "N1", "そいつらが進んで俺様を守ったんだよ。", "Они сами вызвались меня, великого, защищать.", "Persona 5 Royal", null),
+            ("en", "shit-stained", null, "испачканный в дерьме", "прил.", "B1", "He looks at his shit-stained Lickra(TM) with a grim expression.", "Он мрачно смотрит на свою обосранную Лайкру(TM).", "Disco Elysium", null),
+            ("en", "underworld", null, "подземный мир", "сущ.", "B2", "Princess of the underworld", "Принцесса Подземного мира", "Hades II", null),
+            ("zh", "房东", "fángdōng", "арендодатель", "сущ.", "HSK 3", "房东今天又来催房租了。", "Хозяин квартиры сегодня опять пришёл требовать плату.", "Love Is All Around", null),
+            ("en", "arrest", null, "арестовывать", "глагол", "B1", "You can't do that. Listen to me, officer, for once in your life: you can't arrest me, I haven't done anything.", "Вы не можете меня арестовать, я ничего не сделал.", "Disco Elysium", null),
+            ("ja", "得", "とく", "выгода", "сущ.", "N3", "みんなで『得』するためにな。", "Чтобы всем вышла выгода.", "Persona 5 Royal", null),
+        ];
+
+        // Each frame is the drawn scene with the word's own line and a tint of its own.
+        (string File, PixelRect Word, PixelRect Line) Shot(int i, string line, string word)
+        {
+            string[] lines = line.Length > 60 && line.IndexOf(' ', line.Length / 2) is > 0 and var cut ? [line[..cut], line[(cut + 1)..]] : [line];
+            var on = Array.FindIndex(lines, l => l.Contains(word, StringComparison.Ordinal));
+            Color[] tints = [Colors.DarkGreen, Colors.Navy, Colors.DarkRed, Colors.DimGray, Colors.Teal, Colors.SaddleBrown, Colors.Indigo, Colors.Olive];
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawDrawing(SampleScene.Draw(lines));
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x50, tints[i].R, tints[i].G, tints[i].B)), null, new Rect(0, 0, SampleScene.Width, SampleScene.Height));
+            }
+            var bitmap = new RenderTargetBitmap((int)SampleScene.Width, (int)SampleScene.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var file = Path.Combine("shots", $"home{i}.jpg");
+            var jpeg = new JpegBitmapEncoder { QualityLevel = 92 };
+            jpeg.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var stream = File.Create(Path.Combine(data, file))) jpeg.Save(stream);
+            var box = SampleScene.WordBox(lines, on, word);
+            var all = SampleScene.WordBox(lines, 0, lines[0]);
+            for (var n = 1; n < lines.Length; n++) all.Union(SampleScene.WordBox(lines, n, lines[n]));
+            return (file, new PixelRect(box.Left, box.Top, box.Right, box.Bottom), new PixelRect(all.Left, all.Top, all.Right, all.Bottom));
+        }
+
+        Glossa.Core.Library.LibraryStore Library(string name, int frames, bool fill = true)
+        {
+            var library = new Glossa.Core.Library.LibraryStore(Path.Combine(data, name + ".db"));
+            if (!fill) return library;
+            for (var i = words.Length - 1; i >= 0; i--)
+            {
+                var w = words[i];
+                var at = now.AddMinutes(-7 - i * 50);
+                var shot = i < frames && w.Game != "Love Is All Around" ? Shot(i, w.Line, w.Word) : default;
+                library.Record(new Glossa.Core.Library.SavedWord
+                {
+                    Language = w.Lang, Word = w.Word, Reading = w.Reading, Translation = w.Translation, PartOfSpeech = w.Pos, Level = w.Level,
+                    Context = w.Line, ContextOffset = w.Line.IndexOf(w.Word, StringComparison.Ordinal), ContextTranslation = w.LineRu, UsageNote = w.Note,
+                    Definition = i == 0 ? "To think again about a decision and possibly change it." : null, WindowTitle = w.Game, CreatedUtc = at,
+                    ShotFile = shot.File, WordBox = shot.File is null ? null : shot.Word,
+                }, true);
+                library.RecordQuote(new Glossa.Core.Library.Quote
+                {
+                    Language = w.Lang, Text = w.Line, Translation = w.LineRu, WindowTitle = w.Game, CreatedUtc = at, SeenUtc = at, Source = Glossa.Core.Library.QuoteSource.Line,
+                }, shot.File is null ? null : new(Path.Combine(Glossa.Core.Library.ShotStore.QuotesFolder, $"home{i}.jpg"), File.ReadAllBytes(Path.Combine(data, shot.File)), shot.Line));
+            }
+            for (var back = 60; back >= 0; back--)
+                if (back is not (30 or 31 or 12))
+                    library.AddActivity(Glossa.Core.Library.DayAction.Line, now.AddDays(-back), back == 0 ? 6 : 1 + (back * 7 + 3) % 13);
+            return library;
+        }
+
+        MainWindow Open(Glossa.Core.Library.LibraryStore library, string companion = "kiryu")
+        {
+            var window = new MainWindow(services(library, (own, log) => AppServices.NewKeeper(own, log, outsideCopy: false)));
+            window.HomePage.PreviewCompanion(companion, scale);
+            return window;
+        }
+
+        void Save(MainWindow window, string name, int width = 2048, int height = 1152)
+        {
+            var file = Path.Combine(folder, $"home-a-{name}.png");
+            SaveWindow(window, file, width, height, scale); // asks for the frames this size shows
+            window.HomePage.FinishFrames();
+            window.HomePage.Say(settings.Purpose == "translate" ? Glossa.Core.Companions.SpeechEvents.Click(Glossa.Core.Companions.Mood.Calm)
+                : Glossa.Core.Companions.SpeechEvents.StudyDue);
+            SaveWindow(window, file, width, height, scale);
+        }
+
+        var full = Library("home", frames: words.Length);
+        // A service answers, as on the mockup; the last ones below show the local model.
+        var cloud = Glossa.Core.Llm.CloudServices.OpenRouter;
+        settings.CustomEndpoints.Add(new CustomEndpoint { Name = cloud.Name, BaseUrl = cloud.BaseUrl, Model = cloud.Models[0].Id });
+        settings.DictionaryEngine = settings.TranslatorEngine = cloud.Name;
+        foreach (var themeName in new[] { "dark", "light", "disco" })
+        {
+            theme.Apply(themeName);
+            var window = Open(full);
+            Save(window, themeName);
+            Save(window, themeName + "-maximized", 2048, 1104); // over the taskbar
+            Save(window, themeName + "-1600", 1600, 1000);
+            Save(window, themeName + "-1100", 1100, 700);
+            Save(window, themeName + "-1100-all", 1100, 1900);
+            window.Close();
+        }
+
+        theme.Apply("dark");
+        var sizes = Open(full, "estelle");
+        Save(sizes, "dark-1440", 1440, 800);
+        Save(sizes, "dark-3440", 2752, 1152); // 3440x1440 at 125%
+        Save(sizes, "dark-1100-estelle", 1100, 1900);
+        settings.HomeStats = false;
+        sizes.HomePage.Refresh();
+        Save(sizes, "dark-no-stats");
+        settings.HomeStats = true;
+        sizes.Close();
+
+        settings.CustomEndpoints.Clear();
+        settings.DictionaryEngine = settings.TranslatorEngine = "local";
+        // The local model downloaded, not loaded: any file stands in for the model and the engine.
+        var (model, server) = (settings.LocalAi.Gemma26bModel, settings.LocalAi.LlamaServerPath);
+        settings.LocalAi.Gemma26bModel = settings.LocalAi.LlamaServerPath = Path.Combine(data, "home.db");
+        var local = Open(full);
+        Save(local, "dark-local");
+        local.Close();
+        (settings.LocalAi.Gemma26bModel, settings.LocalAi.LlamaServerPath) = (model, server);
+
+        foreach (var (name, library) in new[] { ("no-frames", Library("home-no-frames", frames: 0)), ("empty", Library("home-empty", 0, fill: false)) })
+        {
+            var window = Open(library);
+            Save(window, "dark-" + name);
+            Save(window, $"dark-{name}-1100", 1100, 1500);
+            window.Close();
+        }
+
+        settings.Purpose = "translate";
+        foreach (var themeName in new[] { "dark", "light" })
+        {
+            theme.Apply(themeName);
+            var window = Open(full);
+            Save(window, themeName + "-translate");
+            Save(window, themeName + "-translate-1100", 1100, 1900);
+            window.Close();
+        }
+        settings.Purpose = "dictionary";
+    }
+#endif
 
     /// <summary>
     /// The update service for the snapshots: the real service and checker over a fake line that answers as GitHub's "latest
@@ -903,7 +1058,7 @@ internal static class CardSnapshots
         }
     }
 
-    internal static void SaveWindow(Window window, string file, int width = 2048, int height = 1152)
+    internal static void SaveWindow(Window window, string file, int width = 2048, int height = 1152, double scale = 1)
     {
         var root = (FrameworkElement)window.Content;
         root.Measure(new Size(width, height));
@@ -911,7 +1066,7 @@ internal static class CardSnapshots
         root.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
         root.UpdateLayout();
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap((int)(width * scale), (int)(height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         var backdrop = new DrawingVisual();
         using (var dc = backdrop.RenderOpen())
             dc.DrawRectangle(window.Background, null, new Rect(0, 0, width, height));
