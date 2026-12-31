@@ -6,8 +6,8 @@ using Glossa.Core.Logging;
 namespace Glossa.App.Ai;
 
 /// <param name="SeparateTranslation">
-/// The context line is translated by its own request (a user's translator endpoint, or the same model with the
-/// translator prompt, which keeps swearing and tone better than the card's JSON field); the card then skips it.
+/// The context line is translated by its own request with the translator prompt, which keeps swearing and tone
+/// better than the card's JSON field; the card then skips it. False only when nothing translates.
 /// </param>
 /// <param name="Vision">The local model when it was started with its sight: it reads a doubtful word from the picture.</param>
 public sealed record AiClients(ILlmClient? Dictionary, ILlmClient? Translator, string Description, bool SeparateTranslation = false,
@@ -278,10 +278,9 @@ public sealed class AiRouter : IDisposable
         var tr = trCustom ?? dict;
         var seesInCloud = dictCustom is not null && s.ReadsInCloud();
         var desc = $"{(dictCustom is null ? local.Profile : "API")}{(lowVram && dictCustom is null ? " (минимум видеопамяти)" : "")}{(seeing || seesInCloud ? " со зрением" : "")}, словарь: {dict?.Endpoint.Name ?? "нет"}, перевод: {tr?.Endpoint.Name ?? "нет"}";
-        // A local model translates the context line with its translator prompt as a separate request. DeepSeek too: that
-        // prompt keeps the tone better than the card's JSON field, and the cloud answers both at the same time.
-        var separate = tr is not null && (!ReferenceEquals(tr, dict)
-            || dict!.Endpoint.Kind == LlmProviderKind.LlamaServer || dict.Endpoint.IsDeepSeek);
+        // The context line is always a request of its own: the translator prompt keeps the tone better than the card's JSON
+        // field, and the cloud answers both at the same time.
+        var separate = tr is not null;
         return new AiClients(dict, tr, desc, separate, seeing || seesInCloud ? dict : null);
     }
 

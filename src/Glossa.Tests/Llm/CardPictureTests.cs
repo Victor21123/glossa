@@ -8,17 +8,11 @@ namespace Glossa.Tests.Llm;
 
 public class CardPictureTests
 {
-    // Raw literals take this source file's line breaks, as the prompt template does: the same checkout, the same ones.
     private static readonly string PhotoRule = """
         - "picture": 1-3 English words to search a photo of what the word means in this sense ("fruit bat", "baseball
           bat", "crying child"); "" when this sense cannot be shown in a picture (grammar words, abstract ideas).
 
-        """;
-
-    private static readonly string Newline = """
-        a
-        b
-        """[1..^1];
+        """.ReplaceLineEndings("\n");
 
     private static CardRequest Request(bool withPicture = true) => new(
         new WordHit("bat", new PixelRect(0, 0, 1, 1), "", "A bat flew by.", 0, Script.Latin), "en", "ru", null,
@@ -60,18 +54,19 @@ public class CardPictureTests
     }
 
     /// <summary>
-    /// The whole default system prompt as it was before the switch (taken from the committed AiServices.cs, whose blob has
-    /// LF where the working tree has this checkout's line breaks): a stray space, a reworded rule or a changed line break
-    /// shows here, byte for byte. The rules added with "\n" (the context and definition translations) keep it.
+    /// The whole default system prompt, so that a stray space, a reworded rule or a changed line break shows here, byte for
+    /// byte: a wording is changed on purpose, never by the way (last on 2026-12-31).
     /// </summary>
     [Fact]
-    public void The_default_system_prompt_is_the_one_before_the_switch()
+    public void The_default_system_prompt_is_the_one_written_here()
     {
         const string expected = """
         You are a precise learner's dictionary for video-game text. You get a WORD and the TEXT it appears in.
         Describe the word exactly in the sense it has in that text.
         Rules:
-        - "translation_ru": the Russian (Cyrillic script; never Chinese, Japanese or English) equivalent of the word in this sense, 1-4 words, never the word itself.
+        - "translation_ru": the one best Russian (Cyrillic script; never Chinese, Japanese or English) equivalent of the word in this sense, 1-4 words, in the form a
+          dictionary lists (infinitive, nominative singular) unless it is an exclamation or a set phrase; not a list of
+          variants, never the word itself.
         - "context_translation_ru": the whole TEXT translated into natural Russian (Cyrillic script; never Chinese, Japanese or English).
         - "definition_en": one short plain sentence in English.
         - "definition_ru": the same definition in Russian (Cyrillic script; never Chinese, Japanese or English).
@@ -81,13 +76,16 @@ public class CardPictureTests
           ダサい); rude: an insult, contempt, or a scornful way to address or call someone (you idiot, scum, 废物, 混蛋,
           貴様, てめえ) - even when the word itself is ordinary; vulgar: swearing and obscene words (fuck, 卧槽);
           sexual: about sex or sexual body parts ("cock" about a rooster is neutral, about a penis it is sexual).
-        - "usage_ru": in Russian, what the word expresses in this TEXT in a few words (joy, anger, an insult,
-          flirting, a sexual act, a meme…).
+        - "scene_ru": one short Russian sentence, at most 12 words, on what the word does in this TEXT: who or what it is
+          said about and the speaker's attitude (joy, anger, an insult, flirting, a joke). Only what the TEXT shows.
+          Never a word class ("noun") and never just "neutral".
         - "level": CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.
         - If the word is part of a phrasal verb, idiom or set expression in the text, describe the whole expression
           and put it in "dictionary_form".
-        - "synonyms": up to 4, in the word's language, never the word itself.
-        - "components": each kanji / Chinese character of the word (never kana or pinyin), in order; "meaning_ru" is its own meaning in Russian (Cyrillic script; never Chinese, Japanese or English).
+        - "dictionary_form": the word, or that expression, as a dictionary lists it (went = go, 守った = 守る).
+        - "reading": kana for Japanese, pinyin with tone marks for Chinese, IPA for other languages.
+        - "synonyms": up to 4 real words in the word's language, never the word itself; [] when there are none.
+        - "key_forms": up to 4 forms a learner would not guess (go: went, gone); [] when all are regular or the word has none.
         - "picture": 1-3 English words to search a photo of what the word means in this sense ("fruit bat", "baseball
           bat", "crying child"); "" when this sense cannot be shown in a picture (grammar words, abstract ideas).
         - Register: a rude, vulgar or sexual word gets a Russian equivalent that is just as rude and means the same
@@ -97,11 +95,6 @@ public class CardPictureTests
         Output JSON only.
         """;
 
-        var lines = expected.Split(Newline);
-        var exact = new System.Text.StringBuilder(lines[0]);
-        foreach (var line in lines.Skip(1))
-            exact.Append(line.StartsWith("- \"context_translation_ru\"", StringComparison.Ordinal) || line.StartsWith("- \"definition_ru\"", StringComparison.Ordinal) ? "\n" : Newline).Append(line);
-
-        Assert.Equal(exact.ToString(), CardService.SystemPrompt(Request()));
+        Assert.Equal(expected.ReplaceLineEndings("\n"), CardService.SystemPrompt(Request()));
     }
 }

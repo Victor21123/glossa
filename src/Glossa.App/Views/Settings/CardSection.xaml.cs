@@ -58,7 +58,7 @@ public partial class CardSection : UserControl
     /// <summary>What «Свой» can hide, in the order the card shows it.</summary>
     private static readonly (string Key, string Name)[] CardPartNames =
     [
-        ("reading", "Чтение"), ("pos", "Часть речи"), ("level", "Уровень"), ("scene", "Контекст сцены"), ("definition", "Значение"),
+        ("reading", "Чтение"), ("pos", "Часть речи"), ("level", "Уровень"), ("scene", "В этой сцене"), ("definition", "Значение"),
         ("line", "Реплика"), ("lineTranslation", "Перевод реплики"), ("components", "Разбор иероглифов"), ("forms", "Формы"),
         ("synonyms", "Синонимы"), ("dictionaries", "Статьи словарей"), ("footer", "Нижняя строка"),
     ];

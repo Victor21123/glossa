@@ -77,6 +77,66 @@ public sealed class DeepSeekTests
         Assert.Null(new OpenAiCompatibleClient(new HttpClient(), other).BuildBody(Line)["thinking"]);
     }
 
+    private static readonly LlmEndpoint OpenAi = new("OpenAI", LlmProviderKind.OpenAiCompatible, CloudServices.OpenAi.BaseUrl, "gpt-6-luna", "sk-test");
+    private static readonly LlmEndpoint OpenRouter = new("OpenRouter", LlmProviderKind.OpenAiCompatible, CloudServices.OpenRouter.BaseUrl, "openai/gpt-6-luna", "sk-test");
+
+    [Fact]
+    public void Gpt_is_asked_without_reasoning_and_by_the_new_name_of_the_token_limit()
+    {
+        var body = new OpenAiCompatibleClient(new HttpClient(), OpenAi).BuildBody(Line);
+        Assert.Equal("none", body["reasoning_effort"]!.ToString());
+        Assert.Equal(700, (int)body["max_completion_tokens"]!);
+        Assert.Null(body["max_tokens"]);
+        Assert.Null(body["provider"]);
+    }
+
+    [Fact]
+    public void OpenRouter_is_asked_without_reasoning_and_for_the_provider_that_answers_first()
+    {
+        var body = new OpenAiCompatibleClient(new HttpClient(), OpenRouter).BuildBody(Line);
+        Assert.Equal("none", body["reasoning"]!["effort"]!.ToString());
+        Assert.Equal("latency", body["provider"]!["sort"]!.ToString());
+        Assert.Equal(700, (int)body["max_tokens"]!);
+        Assert.Null(body["reasoning_effort"]);
+    }
+
+    [Fact]
+    public async Task A_model_that_refuses_the_settings_is_asked_plainly_and_that_is_remembered()
+    {
+        var service = new Service(Status(400, """{"error":{"message":"Unsupported value: reasoning_effort"}}"""), Stream("да"));
+        var client = Client(service, OpenAi);
+
+        Assert.Equal("да", await client.CompleteAsync(Line, CancellationToken.None));
+        Assert.Equal("да", await client.CompleteAsync(Line, CancellationToken.None));
+
+        Assert.Equal(3, service.Bodies.Count); // the refused one, its repeat, the next request at once in the plain form
+        foreach (var body in service.Bodies.Skip(1).Select(b => JsonNode.Parse(b)!))
+        {
+            Assert.Null(body["temperature"]);
+            Assert.Null(body["top_p"]);
+            Assert.Null(body["reasoning_effort"]);
+            Assert.True((int)body["max_completion_tokens"]! > 700); // room for the thoughts it cannot be kept from
+        }
+    }
+
+    [Fact]
+    public async Task A_request_wrong_in_itself_is_an_error_after_one_repeat()
+    {
+        var service = new Service(Status(400, """{"error":{"message":"bad"}}"""));
+        await Assert.ThrowsAsync<LlmException>(() => Client(service, OpenAi).CompleteAsync(Line, CancellationToken.None));
+        Assert.Equal(2, service.Bodies.Count);
+    }
+
+    [Theory]
+    [InlineData("""{"choices":[{"delta":{"refusal":"I can't help with that."}}]}""")]
+    [InlineData("""{"choices":[{"delta":{},"finish_reason":"content_filter"}]}""")]
+    public async Task A_model_that_will_not_translate_says_so(string chunk)
+    {
+        var service = new Service(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"data: {chunk}\n\n") });
+        var ex = await Assert.ThrowsAsync<LlmException>(() => Client(service, OpenAi).CompleteAsync(Line, CancellationToken.None));
+        Assert.Contains("отказалась", ex.Message);
+    }
+
     [Fact]
     public async Task The_shape_of_the_card_is_written_into_the_request_when_the_service_has_no_schemas()
     {

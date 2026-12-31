@@ -82,6 +82,10 @@ public sealed class LookupViewModel : ObservableObject
     public string? ShownKeyForms => Shown("forms") ? _keyForms : null;
     public string? ShownSynonyms => Shown("synonyms") ? _synonyms : null;
     public bool ShowComponents => HasComponents && Shown("components");
+
+    /// <summary>The Standard card's lower part has something to show: before the AI answers, or without it, there is none.</summary>
+    public bool ShowReference => ShowComponents || (ShownUsageNote ?? ShownDefinition ?? ShownKeyForms ?? ShownSynonyms) is not null;
+
     public bool ShowLineRow => Shown("line") || Shown("lineTranslation");
 
     /// <summary>Language of the word on screen; picks the font so Han characters get Japanese or Chinese forms.</summary>
@@ -142,7 +146,9 @@ public sealed class LookupViewModel : ObservableObject
         get => _usageNote;
         set
         {
-            if (SetProperty(ref _usageNote, value)) OnPropertyChanged(nameof(ShownUsageNote));
+            if (!SetProperty(ref _usageNote, value)) return;
+            OnPropertyChanged(nameof(ShownUsageNote));
+            OnPropertyChanged(nameof(ShowReference));
         }
     }
 
@@ -215,7 +221,9 @@ public sealed class LookupViewModel : ObservableObject
         get => _definition;
         set
         {
-            if (SetProperty(ref _definition, value)) OnPropertyChanged(nameof(ShownDefinition));
+            if (!SetProperty(ref _definition, value)) return;
+            OnPropertyChanged(nameof(ShownDefinition));
+            OnPropertyChanged(nameof(ShowReference));
         }
     }
 
@@ -227,7 +235,9 @@ public sealed class LookupViewModel : ObservableObject
         get => _synonyms;
         set
         {
-            if (SetProperty(ref _synonyms, value)) OnPropertyChanged(nameof(ShownSynonyms));
+            if (!SetProperty(ref _synonyms, value)) return;
+            OnPropertyChanged(nameof(ShownSynonyms));
+            OnPropertyChanged(nameof(ShowReference));
         }
     }
 
@@ -236,7 +246,9 @@ public sealed class LookupViewModel : ObservableObject
         get => _keyForms;
         set
         {
-            if (SetProperty(ref _keyForms, value)) OnPropertyChanged(nameof(ShownKeyForms));
+            if (!SetProperty(ref _keyForms, value)) return;
+            OnPropertyChanged(nameof(ShownKeyForms));
+            OnPropertyChanged(nameof(ShowReference));
         }
     }
 
@@ -248,6 +260,7 @@ public sealed class LookupViewModel : ObservableObject
             if (!SetProperty(ref _components, value)) return;
             OnPropertyChanged(nameof(HasComponents));
             OnPropertyChanged(nameof(ShowComponents));
+            OnPropertyChanged(nameof(ShowReference));
         }
     }
 

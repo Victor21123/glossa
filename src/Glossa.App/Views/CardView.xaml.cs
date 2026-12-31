@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Glossa.App.Theme;
 using Glossa.Core.Config;
+using Glossa.Core.Lookup;
 
 namespace Glossa.App.Views;
 
@@ -53,6 +55,32 @@ public partial class CardView : UserControl
     {
         if (e.PropertyName is nameof(LookupViewModel.Context) or nameof(LookupViewModel.ContextOffset) or nameof(LookupViewModel.WordLength))
             RenderContext();
+        if (e.PropertyName is nameof(LookupViewModel.Translation) or nameof(LookupViewModel.ContextTranslation) or nameof(LookupViewModel.ShowTranslation))
+            RenderLine();
+    }
+
+    /// <summary>
+    /// The translated line of the Standard card with the word's translation underlined, where it is found; not while the
+    /// training mode hides the translation, which the underline would give away.
+    /// </summary>
+    private void RenderLine()
+    {
+        LineStandard.Inlines.Clear();
+        if (_vm is null) return;
+        var line = _vm.ContextTranslation ?? "...";
+        if (!_vm.ShowTranslation || LineMatch.Find(_vm.Translation, _vm.ContextTranslation) is not var (start, length))
+        {
+            LineStandard.Inlines.Add(new Run(line));
+            return;
+        }
+        LineStandard.Inlines.Add(new Run(line[..start]));
+        var word = new Run(line.Substring(start, length)) { FontWeight = FontWeights.SemiBold };
+        var mark = new TextDecoration { Location = TextDecorationLocation.Underline, PenOffset = 2.5, PenOffsetUnit = TextDecorationUnit.Pixel, PenThicknessUnit = TextDecorationUnit.Pixel };
+        mark.Pen = new Pen { Thickness = 2 };
+        BindingOperations.SetBinding(mark.Pen, Pen.BrushProperty, new Binding(nameof(Foreground)) { Source = this });
+        word.TextDecorations = [mark];
+        LineStandard.Inlines.Add(word);
+        LineStandard.Inlines.Add(new Run(line[(start + length)..]));
     }
 
     /// <summary>The original line with the word highlighted, in both cards that show it.</summary>
@@ -61,6 +89,7 @@ public partial class CardView : UserControl
         Render(ContextStandard);
         Render(ContextMore);
         Render(ContextOnly);
+        RenderLine();
     }
 
     private void Render(TextBlock target)
@@ -79,6 +108,7 @@ public partial class CardView : UserControl
         var word = new Run(text.Substring(off, len));
         word.SetResourceReference(TextElement.BackgroundProperty, "MarkBg");
         word.SetResourceReference(TextElement.ForegroundProperty, "MarkInk");
+        if (ReferenceEquals(target, ContextStandard)) word.FontWeight = FontWeights.SemiBold;
         target.Inlines.Add(word);
         target.Inlines.Add(new Run(text[(off + len)..]));
     }

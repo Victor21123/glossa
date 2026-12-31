@@ -98,28 +98,29 @@
             <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
         </Style>
 
-        <!-- A labelled line of the Standard card: caption on the left, content on the right. -->
-        <Style x:Key="Row" TargetType="HeaderedContentControl">
-            <Setter Property="Margin" Value="0,0,0,11" />
+        <!-- A labelled line of the Standard card's lower part: the label on the left, the text on the right. -->
+        <Style x:Key="ReferenceRow" TargetType="HeaderedContentControl">
+            <Setter Property="Margin" Value="0,0,0,7" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="HeaderedContentControl">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="92" />
-                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="12" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource Caption}" Margin="0,3,0,0" TextWrapping="Wrap" LineHeight="13" />
-                            <ContentPresenter Grid.Column="2" />
+                            <TextBlock Text="{TemplateBinding Header}" FontSize="13" LineHeight="21" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                            <ContentPresenter Grid.Column="2" TextElement.FontSize="14" TextElement.Foreground="{DynamicResource InkSoft}" />
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <Style x:Key="SmallRow" TargetType="HeaderedContentControl" BasedOn="{StaticResource Row}">
+        <Style x:Key="SmallRow" TargetType="HeaderedContentControl">
+            <Setter Property="Focusable" Value="False" />
             <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -330,7 +331,7 @@
             <Border Width="{Binding StandardWidth}" CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
                     Effect="{StaticResource CardShadow}" Visibility="{Binding IsStandard, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="22,18,20,16">
+                    <Border Padding="22,17,20,12">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                                 <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconSpeaker}" ToolTip="Произнести (P)" Click="OnSpeak" />
@@ -357,65 +358,80 @@
                         </DockPanel>
                     </Border>
 
-                    <StackPanel Margin="22,16,22,3">
-                        <HeaderedContentControl Header="ПЕРЕВОД" Style="{StaticResource Row}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Translation, TargetNullValue='...'}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"
-                                           Visibility="{Binding ShowTranslation, Converter={StaticResource BoolToVis}}" />
-                                <Border Style="{StaticResource RevealHint}">
-                                    <TextBlock Text="Пробел: показать перевод" FontSize="12.5" Foreground="{DynamicResource Muted}" />
-                                </Border>
-                                <TextBlock Text="{Binding DictionaryMark}" FontSize="11.5" Margin="0,2,0,0"
-                                           Visibility="{Binding DictionaryMark, Converter={StaticResource NullToCollapsed}}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DictionaryMarkMatches}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="КОНТЕКСТ СЦЕНЫ" Style="{StaticResource Row}"
-                                                Visibility="{Binding ShownUsageNote, Converter={StaticResource NullToCollapsed}}">
-                            <TextBlock Text="{Binding UsageNote}" FontSize="14.5" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" />
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="ЗНАЧЕНИЕ" Style="{StaticResource Row}"
-                                                Visibility="{Binding ShownDefinition, Converter={StaticResource NullToCollapsed}}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Definition}" FontSize="14.5" LineHeight="21" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" />
-                                <TextBlock Text="{Binding DefinitionTranslation}" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" Margin="0,3,0,0"
-                                           Foreground="{DynamicResource Muted}" Visibility="{Binding DefinitionTranslation, Converter={StaticResource NullToCollapsed}}" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="РЕПЛИКА" Style="{StaticResource Row}" Visibility="{Binding ShowLineRow, Converter={StaticResource BoolToVis}}">
-                            <StackPanel>
-                                <TextBlock x:Name="ContextStandard" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                           FontFamily="{Binding WordFont}" Visibility="{Binding Show[line], Converter={StaticResource BoolToVis}}" />
-                                <TextBlock Text="{Binding ContextTranslation, TargetNullValue='...'}" FontSize="14.5" LineHeight="21" TextWrapping="Wrap"
-                                           Margin="0,5,0,0" Visibility="{Binding Show[lineTranslation], Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="РАЗБОР" Style="{StaticResource Row}"
-                                                Visibility="{Binding ShowComponents, Converter={StaticResource BoolToVis}}">
-                            <ItemsControl ItemsSource="{Binding Components}" ItemTemplate="{StaticResource ComponentItem}" ItemsPanel="{StaticResource WrapItems}"
-                                          TextElement.Foreground="{DynamicResource InkSoft}" />
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="ФОРМЫ" Style="{StaticResource Row}"
-                                                Visibility="{Binding ShownKeyForms, Converter={StaticResource NullToCollapsed}}">
-                            <TextBlock Text="{Binding KeyForms}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontFamily="{Binding WordFont}" />
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="СИНОНИМЫ" Style="{StaticResource Row}"
-                                                Visibility="{Binding ShownSynonyms, Converter={StaticResource NullToCollapsed}}">
-                            <TextBlock Text="{Binding Synonyms}" TextWrapping="Wrap" Foreground="{DynamicResource InkSoft}" FontFamily="{Binding WordFont}" />
-                        </HeaderedContentControl>
-                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,0,0,11" Foreground="{DynamicResource Danger}"
+                    <!-- What the word and the line mean: the only part read at a glance, so the only bright one. -->
+                    <StackPanel Margin="22,0,22,15">
+                        <TextBlock Text="{Binding Translation, TargetNullValue='...'}" FontSize="24" FontWeight="Bold" LineHeight="30" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowTranslation, Converter={StaticResource BoolToVis}}" />
+                        <Border Style="{StaticResource RevealHint}">
+                            <TextBlock Text="Пробел: показать перевод" FontSize="12.5" Foreground="{DynamicResource Muted}" />
+                        </Border>
+                        <TextBlock Text="{Binding DictionaryMark}" FontSize="12.5" Margin="0,2,0,0"
+                                   Visibility="{Binding DictionaryMark, Converter={StaticResource NullToCollapsed}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DictionaryMarkMatches}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel Margin="0,14,0,0" Visibility="{Binding ShowLineRow, Converter={StaticResource BoolToVis}}">
+                            <TextBlock x:Name="LineStandard" FontSize="17" FontWeight="Medium" LineHeight="25" TextWrapping="Wrap"
+                                       Visibility="{Binding Show[lineTranslation], Converter={StaticResource BoolToVis}}" />
+                            <TextBlock x:Name="ContextStandard" FontSize="14" LineHeight="21" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource Muted}"
+                                       FontFamily="{Binding WordFont}" Visibility="{Binding Show[line], Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource Danger}"
                                    Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}" />
                     </StackPanel>
+
+                    <!-- The reference part: quieter, for the one who wants to know more. -->
+                    <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="22,14,22,8"
+                            Visibility="{Binding ShowReference, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <HeaderedContentControl Header="В этой сцене" Style="{StaticResource ReferenceRow}"
+                                                    Visibility="{Binding ShownUsageNote, Converter={StaticResource NullToCollapsed}}">
+                                <TextBlock Text="{Binding UsageNote}" LineHeight="21" TextWrapping="Wrap" />
+                            </HeaderedContentControl>
+                            <!-- The user's language first; the definition in the word's own language under it. -->
+                            <HeaderedContentControl Header="Значение" Style="{StaticResource ReferenceRow}"
+                                                    Visibility="{Binding ShownDefinition, Converter={StaticResource NullToCollapsed}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DefinitionTranslation}" LineHeight="21" TextWrapping="Wrap"
+                                               Visibility="{Binding DefinitionTranslation, Converter={StaticResource NullToCollapsed}}" />
+                                    <TextBlock Text="{Binding Definition}" LineHeight="21" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                                <Setter Property="FontSize" Value="13.5" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DefinitionTranslation}" Value="{x:Null}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
+                                                        <Setter Property="FontSize" Value="14" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Header="Разбор" Style="{StaticResource ReferenceRow}"
+                                                    Visibility="{Binding ShowComponents, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding Components}" ItemTemplate="{StaticResource ComponentItem}" ItemsPanel="{StaticResource WrapItems}" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Header="Формы" Style="{StaticResource ReferenceRow}"
+                                                    Visibility="{Binding ShownKeyForms, Converter={StaticResource NullToCollapsed}}">
+                                <TextBlock Text="{Binding KeyForms}" LineHeight="21" TextWrapping="Wrap" FontFamily="{Binding WordFont}" />
+                            </HeaderedContentControl>
+                            <HeaderedContentControl Header="Синонимы" Style="{StaticResource ReferenceRow}"
+                                                    Visibility="{Binding ShownSynonyms, Converter={StaticResource NullToCollapsed}}">
+                                <TextBlock Text="{Binding Synonyms}" LineHeight="21" TextWrapping="Wrap" FontFamily="{Binding WordFont}" />
+                            </HeaderedContentControl>
+                        </StackPanel>
+                    </Border>
 
                     <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" Margin="22,0,14,10"
                                   Visibility="{Binding ShowDictionaries, Converter={StaticResource BoolToVis}}">
@@ -443,7 +459,7 @@
                                 </Border>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding Show[dictionaries], Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="СЛОВАРИ" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="Словари:" VerticalAlignment="Center" Margin="0,0,5,0" />
                                 <Button Content="{Binding DictionarySummary}" Click="OnToggleDictionaries" Cursor="Hand" Focusable="False"
                                         IsEnabled="{Binding HasDictionaries}">
                                     <Button.Template>

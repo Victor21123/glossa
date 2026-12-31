@@ -27,6 +27,10 @@ public sealed record LlmEndpoint(
     public bool IsLocal => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && u.IsLoopback;
 
     public bool IsDeepSeek => DeepSeek.Is(BaseUrl);
+
+    public bool IsOpenAi => CloudServices.OpenAi.Is(BaseUrl);
+
+    public bool IsOpenRouter => CloudServices.OpenRouter.Is(BaseUrl);
 }
 
 public enum StructuredOutputMode
@@ -74,7 +78,7 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
 
     public async IAsyncEnumerable<string> StreamAsync(LlmRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
-        var json = BuildBody(request).ToJsonString();
+        var json = BuildBody(request, _plain).ToJsonString();
         // A cloud service that falls silent is given up, not waited for: the card would spin with no word of why. A local
         // server has its own limits (loading, a long line on the processor).
         using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -83,7 +87,7 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
             if (!Endpoint.IsLocal) quiet.CancelAfter(Silence);
         }
         Heard();
-        using var resp = await OpenAsync(json, quiet.Token, ct).ConfigureAwait(false);
+        using var resp = await OpenAsync(json, quiet.Token, ct, () => BuildBody(request, plain: true).ToJsonString()).ConfigureAwait(false);
         await using var stream = await resp.Content.ReadAsStreamAsync(quiet.Token).ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         // Reasoning models may still think aloud despite enable_thinking=false, and a proxy may glue chunks together.
@@ -105,6 +109,9 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
         if (rest.Length > 0) yield return rest;
     }
 
+    /// <summary>The service refused the usual request (400): this client asks without sampling and reasoning settings.</summary>
+    private volatile bool _plain;
+
     /// <summary>How long a cloud service may send nothing before the request is given up.</summary>
     internal TimeSpan Silence { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -115,7 +122,7 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
     /// The answer's headers. Repeated once when nothing was streamed yet and a second try can help: the connection failed
     /// (a kept-alive one the server closed at that moment), or a cloud service was too busy.
     /// </summary>
-    private async Task<HttpResponseMessage> OpenAsync(string json, CancellationToken quiet, CancellationToken ct)
+    private async Task<HttpResponseMessage> OpenAsync(string json, CancellationToken quiet, CancellationToken ct, Func<string> plain)
     {
         for (var last = false; ; last = true)
         {
@@ -144,6 +151,14 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
                     continue;
                 }
                 var body = await ReadBodyAsync(resp, quiet, ct).ConfigureAwait(false);
+                // Of the models a user may pick some always reason, some take no temperature: said once, then remembered.
+                if (!Endpoint.IsLocal && !_plain && status == 400)
+                {
+                    _plain = true;
+                    json = plain();
+                    last = false;
+                    continue;
+                }
                 throw new LlmException(Explain(status, body)) { Status = status };
             }
         }
@@ -189,6 +204,8 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
             {
                 401 => "ключ не подошёл. Проверь его: Настройки -> ИИ и модели",
                 402 => "на счёте закончились деньги",
+                403 => "доступ закрыт: сервис не пускает из этой страны или ключу не разрешена эта модель",
+                404 => $"нет модели {Endpoint.Model}. Выбери другую: Настройки -> ИИ и модели",
                 429 => "слишком много запросов, повтори через минуту",
                 >= 500 => $"сервис перегружен или не работает ({status}), повтори позже",
                 _ => null,
@@ -212,7 +229,8 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
         return http.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    internal JsonObject BuildBody(LlmRequest r)
+    /// <param name="plain">Without temperature, top_p and the reasoning switch, and with room for thoughts: for a model that refused them.</param>
+    internal JsonObject BuildBody(LlmRequest r, bool plain = false)
     {
         var messages = new JsonArray();
         foreach (var m in WithShape(r))
@@ -223,10 +241,19 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
             ["model"] = Endpoint.Model,
             ["messages"] = messages,
             ["stream"] = true,
-            ["temperature"] = r.Temperature,
-            ["max_tokens"] = r.MaxTokens,
         };
-        if (r.TopP is { } topP) body["top_p"] = topP;
+        // OpenAI's own API has dropped max_tokens for its reasoning models, which every current GPT is.
+        body[Endpoint.IsOpenAi ? "max_completion_tokens" : "max_tokens"] = plain ? r.MaxTokens + ThoughtTokens : r.MaxTokens;
+        if (!plain)
+        {
+            body["temperature"] = r.Temperature;
+            if (r.TopP is { } topP) body["top_p"] = topP;
+            // GPT and the models at OpenRouter think before answering unless told not to, like DeepSeek below.
+            if (Endpoint.IsOpenAi) body["reasoning_effort"] = "none";
+            if (Endpoint.IsOpenRouter) body["reasoning"] = new JsonObject { ["effort"] = "none" };
+        }
+        // Of the providers serving the model the one that starts answering first; by default the cheapest.
+        if (Endpoint.IsOpenRouter) body["provider"] = new JsonObject { ["sort"] = "latency" };
 
         if (Endpoint.Kind == LlmProviderKind.LlamaServer)
         {
@@ -295,6 +322,9 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
         new JsonObject { ["type"] = "text", ["text"] = m.Content },
     ];
 
+    /// <summary>What a model that cannot be kept from reasoning may spend on it besides the answer.</summary>
+    private const int ThoughtTokens = 4000;
+
     private string? ExtractDelta(string json)
     {
         try
@@ -305,6 +335,11 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
                 throw new LlmException($"{Endpoint.Name}: {Trim(error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) ? m.ToString() : error.ToString(), 300)}");
             if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0) return null;
             var choice = choices[0];
+            // A model that will not translate the line says so in a field of its own, or is stopped by a filter.
+            if (choice.TryGetProperty("delta", out var said) && said.ValueKind == JsonValueKind.Object
+                    && said.TryGetProperty("refusal", out var refusal) && refusal.ValueKind == JsonValueKind.String && refusal.GetString()!.Length > 0
+                || choice.TryGetProperty("finish_reason", out var end) && end.ValueKind == JsonValueKind.String && end.ValueEquals("content_filter"))
+                throw new LlmException($"{Endpoint.Name}: модель отказалась переводить этот текст. Выбери другую: Настройки -> ИИ и модели");
             if (choice.TryGetProperty("delta", out var delta) && delta.TryGetProperty("content", out var content)
                 && content.ValueKind == JsonValueKind.String)
                 return content.GetString();
