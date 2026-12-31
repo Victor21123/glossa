@@ -582,7 +582,8 @@ public partial class MainWindow : Window
     public void TellUpdate()
     {
         if (!IsVisible || ModalHost.Visibility == Visibility.Visible) return;
-        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle, Told: false } && !Outdated) ShowUpdater();
+        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle, Told: false, Auto: false } && !Outdated) ShowUpdater();
+        else if (_services.Updates is { } auto && UpdateAuto.Next(_services.Settings.Updates, auto.Current) is not null) return; // it installs itself
         else if (_services.Updates is { } updates && UpdateCheck.Unseen(_services.Settings.Updates, updates.Current) is { } update) Offer(update);
     }
 
@@ -593,7 +594,11 @@ public partial class MainWindow : Window
     public void OfferUpdate()
     {
         if (ModalHost.Visibility == Visibility.Visible && UpdateDialog.Visibility != Visibility.Visible) return; // another dialog is being filled in
-        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle } updater && !Outdated) DrawUpdate(updater.Stage, updater.Update!, updater.Progress, updater.Problem);
+        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle } updater && !Outdated)
+        {
+            updater.TakeOver();
+            DrawUpdate(updater.Stage, updater.Update!, updater.Progress, updater.Problem);
+        }
         else if (_services.Updates?.Pending is { } pending) Offer(pending);
     }
 
@@ -604,7 +609,7 @@ public partial class MainWindow : Window
     /// <summary>The updater has moved on.</summary>
     public void ShowUpdater()
     {
-        if (_services.Updater is not { Update: { } update } updater) return;
+        if (_services.Updater is not { Update: { } update, Auto: false } updater) return;
         if (UpdateDialog.Visibility != Visibility.Visible && (!IsVisible || ModalHost.Visibility == Visibility.Visible || updater.Told)) return;
         if (updater.Stage != Setup.UpdateStage.Idle) DrawUpdate(updater.Stage, update, updater.Progress, updater.Problem);
         else if (UpdateDialog.Visibility == Visibility.Visible) CloseModal(); // «Отмена»
@@ -660,6 +665,12 @@ public partial class MainWindow : Window
     private void OnUpdateGo(object sender, RoutedEventArgs e)
     {
         if (_services.Updater is not { } updater || _update is not { } update) return;
+        if (updater is { Auto: true, Stage: Setup.UpdateStage.Downloading })
+        {
+            updater.TakeOver(); // it is on its way already: shown from here on
+            ShowUpdater();
+            return;
+        }
         _ = updater.Stage == Setup.UpdateStage.Ready && updater.Update?.Version == update.Version ? updater.RestartAsync() : updater.StartAsync(update);
     }
 

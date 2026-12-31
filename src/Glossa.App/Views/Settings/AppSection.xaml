@@ -83,7 +83,7 @@
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <!-- 2026-12-31: a tick and no description (the user's words). A newer version is offered, «Обновить» installs it. -->
+                <!-- 2026-12-31: a tick and no description (the user's words). A newer version installs itself; «Обновить» is for doing it now. -->
                 <HeaderedContentControl x:Name="UpdateRow" Header="Обновления" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">

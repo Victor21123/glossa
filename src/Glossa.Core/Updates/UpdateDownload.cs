@@ -88,6 +88,30 @@ public sealed class UpdateDownload(HttpClient proxied, HttpClient direct, string
         return manifest;
     }
 
+    private const string ReadyFile = "ready.json";
+
+    /// <summary>
+    /// Leaves a downloaded version for the next start (<see cref="Ready"/>): its signed description beside its archive.
+    /// </summary>
+    public static void Keep(UpdateManifest manifest, string folder)
+    {
+        if (manifest.Signed is { } signed) SafeFile.Write(Path.Combine(folder, ReadyFile), signed);
+    }
+
+    /// <summary>
+    /// The version left by <see cref="Keep"/>, or null: described by the author's signature, newer than <paramref name="current"/>,
+    /// its archive there in full. <see cref="PrepareAsync"/> then needs no network. It is given out once: the note goes.
+    /// </summary>
+    public UpdateManifest? Ready(string folder, AppVersion current, int data)
+    {
+        var note = Path.Combine(folder, ReadyFile);
+        if (!File.Exists(note)) return null;
+        var manifest = UpdateManifest.Read(File.ReadAllText(note), publicKey);
+        File.Delete(note);
+        return manifest is not null && AppVersion.Parse(manifest.Version) > current
+            && new FileInfo(Path.Combine(folder, manifest.For(data).File)) is { Exists: true } zip && zip.Length == manifest.For(data).Size ? manifest : null;
+    }
+
     /// <summary>The archive for this data set, checked and unpacked under <paramref name="folder"/>. Returns the folder with the new Glossa.exe.</summary>
     public async Task<string> PrepareAsync(UpdateManifest manifest, int data, string folder, IProgress<ModelProgress>? progress, CancellationToken ct)
     {

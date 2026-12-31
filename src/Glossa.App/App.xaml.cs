@@ -173,6 +173,20 @@ public partial class App : Application
         }
         _theme.Install(this, _settings.Theme);
 
+        // Local servers must bypass the system SOCKS proxy; cloud endpoints go through it. An answer left early (a loop
+        // cut, the eyes' first look stopped at the point) closes its connection at once: drained for reuse, llama-server
+        // would go on generating the rest and keep the next request waiting (B-33).
+        _localHttp = new HttpClient(new SocketsHttpHandler { UseProxy = false, MaxResponseDrainSize = 0 }) { Timeout = TimeSpan.FromMinutes(5) };
+        _remoteHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        _directHttp = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(2) };
+        if (selftest is null && _updated is null && undone is null
+            && Setup.AppUpdater.AtStart(new UpdateDownload(UpdateClient(_remoteHttp), UpdateClient(_directHttp)), _settings.Updates, AppVersion.Current, log,
+                e.Args.Contains("--tray") ? ["--tray"] : [], TriedUpdate))
+        {
+            Shutdown(); // the new version waits for this one to end
+            return;
+        }
+
         if (!OcrEngine.ModelsPresent(DataPaths.OcrModels))
         {
             MessageBox.Show($"Не найдены модели OCR в {DataPaths.OcrModels}.\nЗапустите tools\\export_ocr_models.py.",
@@ -180,13 +194,6 @@ public partial class App : Application
             Shutdown();
             return;
         }
-
-        // Local servers must bypass the system SOCKS proxy; cloud endpoints go through it. An answer left early (a loop
-        // cut, the eyes' first look stopped at the point) closes its connection at once: drained for reuse, llama-server
-        // would go on generating the rest and keep the next request waiting (B-33).
-        _localHttp = new HttpClient(new SocketsHttpHandler { UseProxy = false, MaxResponseDrainSize = 0 }) { Timeout = TimeSpan.FromMinutes(5) };
-        _remoteHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        _directHttp = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(2) };
 
         _library = new LibraryStore(DataPaths.Library);
         _dictionaries = new DictionaryService(DataPaths.Packs);
@@ -249,6 +256,7 @@ public partial class App : Application
         _controller.QuoteKept += _services.NotifyLibraryChanged;
         _controller.WordRemoved += _services.NotifyLibraryChanged;
         _controller.ActivityCounted += _services.NotifyActivity;
+        _controller.ActivityCounted += () => _used = DateTime.UtcNow;
         // Settings apply as they change; the AI is restarted only when something it runs on changed.
         _aiState = AiState(_settings);
         _eyesState = _settings.Eyes.Device;
@@ -309,7 +317,7 @@ public partial class App : Application
         _pad.MousePressed += _sessions.Pointer;
         _sessions.Notice += text => ShowBalloon(NoticeKind.Nothing, null, 6000, "Glossa", text, WinForms.ToolTipIcon.Warning);
         _sessions.LiveChanged += ApplyQuoteKey;
-        _services.SettingsChanged += () => ApplyQuoteKey(_sessions.LiveRunning); // «Сохранять цитаты» switched while live runs
+        _services.SettingsChanged += () => ApplyQuoteKey(_sessions.LiveRunning); // «Новые цитаты» ticked while live runs
         _services.RecordGamepad = _pad.Record;
         _services.CancelGamepadRecording = _pad.CancelRecording;
 
@@ -324,6 +332,8 @@ public partial class App : Application
         };
         _tray.BalloonTipClosed += (_, _) => _notice.Closed();
         _reminders.Tick += (_, _) => CheckReminders();
+        _reminders.Tick += (_, _) => _ = UpdateByItselfAsync();
+        if (Hurry is { } hurry) _reminders.Interval = hurry;
         _reminders.Start();
         StartUpdateCheck(log);
         if (!_hotkeys.Register(HotkeyLookup, _settings.Hotkey))
@@ -524,6 +534,9 @@ public partial class App : Application
     private static HttpClient UpdateClient(HttpClient real) =>
         Environment.GetEnvironmentVariable("GLOSSA_UPDATES") is { Length: > 0 } address ? new HttpClient(new Elsewhere(address)) : real;
 
+    /// <summary>GLOSSA_HURRY: seconds instead of every wait of the update that installs itself (the first check, the ticks, the ten unused minutes).</summary>
+    private static TimeSpan? Hurry => int.TryParse(Environment.GetEnvironmentVariable("GLOSSA_HURRY"), out var s) ? TimeSpan.FromSeconds(s) : null;
+
     private async Task UpdateNowAsync()
     {
         var updater = _services!.Updater!;
@@ -533,6 +546,7 @@ public partial class App : Application
         if (updater.Stage == Setup.UpdateStage.Ready) await updater.RestartAsync();
     }
 #else
+    private static TimeSpan? Hurry => null;
     private static HttpClient UpdateClient(HttpClient real) => real;
 #endif
 
@@ -659,7 +673,7 @@ public partial class App : Application
     /// <summary>
     /// The once-a-day look at GitHub for a newer version (Настройки -> Приложение -> Обновления). The first check waits a
     /// minute so the start and the first lookup are not slowed; the answer is applied on the UI thread; a newer
-    /// version is offered in the window. It is downloaded and installed only by «Обновить» there (<see cref="Setup.AppUpdater"/>).
+    /// version is offered in the window, or installs itself (<see cref="UpdateByItselfAsync"/>).
     /// </summary>
     private void StartUpdateCheck(ILog log)
     {
@@ -682,11 +696,67 @@ public partial class App : Application
         {
             var on = _settings.Updates.CheckForUpdates;
             if (on && !_updatesWereOn) _ = _updates.CheckSoon();
+            if (!on && updater.Auto) updater.Cancel();
             _updatesWereOn = on;
         };
         log.Info($"Glossa {AppVersion.Current}, update check {(_settings.Updates.CheckForUpdates ? "on" : "off")}");
-        _ = _updates.RunAsync(UpdateCheck.FirstCheckDelay, UpdateCheck.PollInterval, _updatesStop.Token);
+        _ = _updates.RunAsync(Hurry ?? UpdateCheck.FirstCheckDelay, UpdateCheck.PollInterval, _updatesStop.Token);
     }
+
+    /// <summary>The last lookup or translation (UTC), at first the start: a restart waits until Glossa has been unused for a while.</summary>
+    private DateTime _used = DateTime.UtcNow;
+
+    /// <summary>A download that found no network waits until then (UTC).</summary>
+    private DateTime _updateNotBefore;
+
+    private void TriedUpdate(string version)
+    {
+        _settings.Updates.TriedVersion = version;
+        _store!.Save(_settings);
+    }
+
+    /// <summary>
+    /// «Автообновление Glossa», once a minute: downloads a version that is waiting, then restarts into it at a moment nobody
+    /// will miss Glossa (<see cref="UpdateAuto"/>). What goes wrong for good is left to the window: it offers the version.
+    /// </summary>
+    private async Task UpdateByItselfAsync()
+    {
+        try
+        {
+            if (_services?.Updater is not { } updater || _quitting || UpdateAuto.Next(_settings.Updates, AppVersion.Current) is not { } next) return;
+            if (updater.Stage == Setup.UpdateStage.Idle
+                || (updater.Stage is Setup.UpdateStage.Ready or Setup.UpdateStage.Failed && updater.Update?.Version != next.Version))
+            {
+                if (DateTime.UtcNow < _updateNotBefore || DateTime.UtcNow - updater.Cancelled < UpdateAuto.Retry || !UpdateAuto.MayDownload(Moment())) return;
+                await updater.StartAsync(next, auto: true);
+                if (updater is { Stage: Setup.UpdateStage.Failed, Auto: true })
+                {
+                    if (UpdateAuto.IsPassing(updater.Problem)) _updateNotBefore = DateTime.UtcNow + UpdateAuto.Retry;
+                    else TriedUpdate(next.Version);
+                    updater.Dismiss();
+                    _main?.TellUpdate();
+                }
+                return; // the restart is for a later tick
+            }
+            if (updater.Stage != Setup.UpdateStage.Ready || !UpdateAuto.MayRestart(Moment(), Hurry)) return;
+            _log?.Info($"update {next.Version}: Glossa is unused, restarting into it");
+            TriedUpdate(next.Version);
+            await updater.RestartAsync();
+        }
+        catch (Exception ex)
+        {
+            _log?.Error("update by itself", ex);
+        }
+    }
+
+    private UpdateMoment Moment() => new(
+        WindowOpen: _main?.IsVisible == true || _wizard is not null,
+        CardOpen: _popup?.IsVisible == true || _sessions is { LiveRunning: true } or { FrameOpen: true },
+        Working: _router is { Loading: true } or { Pinned: true } || _services?.ModelDownloads.AnyRunning == true,
+        // Busy, Direct3D full screen, presentation. A copy checked on a hidden desktop is always told "busy".
+        FullScreen: Hurry is null && Interop.Native.SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4,
+        InGame: _router?.InGame?.Invoke() == true,
+        SinceUse: DateTime.UtcNow - _used);
 
     /// <summary>«Обновить» in the settings and in the tray's menu: the window with the offer, or with the update already under way.</summary>
     private void OfferUpdate()

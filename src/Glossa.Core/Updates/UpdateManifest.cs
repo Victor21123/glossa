@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Glossa.Core.Updates;
@@ -25,6 +26,10 @@ public sealed partial record UpdateManifest(string Version, int Data, UpdatePack
     /// into GlossaData. Raise it when that set changes: older versions then take the whole archive instead of the small one.
     /// </summary>
     public const int CurrentData = 1;
+
+    /// <summary>The signed file this was read from; null for one just made.</summary>
+    [JsonIgnore]
+    public string? Signed { get; private init; }
 
     /// <summary>The largest manifest file read.</summary>
     public const int MaxBytes = 64 * 1024;
@@ -68,7 +73,7 @@ public sealed partial record UpdateManifest(string Version, int Data, UpdatePack
             using var key = ECDsa.Create();
             key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
             if (!key.VerifyData(Encoding.UTF8.GetBytes(text), Convert.FromBase64String(signature), HashAlgorithmName.SHA256)) return null;
-            return JsonSerializer.Deserialize<UpdateManifest>(text, Json) is { } manifest && manifest.IsSound() ? manifest : null;
+            return JsonSerializer.Deserialize<UpdateManifest>(text, Json) is { } manifest && manifest.IsSound() ? manifest with { Signed = json } : null;
         }
         catch (Exception e) when (e is JsonException or FormatException or CryptographicException or ArgumentException or NotSupportedException)
         {

@@ -187,11 +187,14 @@ public sealed class AppSettings
 
 /// <summary>
 /// The update check (decided 2026-10-01): once a day Glossa asks GitHub for the latest release and tells when it is
-/// newer than the running one; the user installs it with «Обновить». Old settings files without the section load as defaults.
+/// newer than the running one, which then installs itself (<see cref="Updates.UpdateAuto"/>, 2026-12-31). Old settings files without the section load as defaults.
 /// </summary>
 public sealed class UpdateSettings
 {
-    /// <summary>The automatic check (about a minute after the start, then daily). Off: only «Проверить сейчас» asks.</summary>
+    /// <summary>
+    /// «Автообновление Glossa»: the automatic check (about a minute after the start, then daily) and the installation of what
+    /// it finds. Off: only «Проверить сейчас» asks, only «Обновить» installs.
+    /// </summary>
     public bool CheckForUpdates { get; set; } = true;
 
     /// <summary>When GitHub last answered (UTC); null before the first answer. A failed check does not move it.</summary>
@@ -211,6 +214,9 @@ public sealed class UpdateSettings
     /// once a version, whenever the window is next open - not in the tray (the user, 2026-10-04).
     /// </summary>
     public string SeenVersion { get; set; } = "";
+
+    /// <summary>The version Glossa has tried to install by itself: tried once, from then on only offered.</summary>
+    public string TriedVersion { get; set; } = "";
 }
 
 /// <summary>

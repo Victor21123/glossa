@@ -27,6 +27,7 @@ public enum UpdateStage
 /// <summary>
 /// «Обновить» (decided 2026-12-31): downloads the new version, checks its signature, then hands over to it
 /// (<see cref="UpdateApply"/>) and quits. Lives with the app, not the window: a download goes on while the window is closed.
+/// With «Автообновление Glossa» on the app starts it by itself (<see cref="Auto"/>) and picks the moment to restart.
 /// Everything here runs on the UI thread.
 /// </summary>
 /// <param name="download">The network and the checks.</param>
@@ -56,17 +57,20 @@ public sealed class AppUpdater(UpdateDownload download, AppVersion current, ILog
 
     public UpdateProblem Problem { get; private set; }
 
+    /// <summary>Glossa does it by itself: the window says nothing about it until the user asks (<see cref="TakeOver"/>).</summary>
+    public bool Auto { get; private set; }
+
     /// <summary>The window has shown this stage and the user has closed it: it does not come up by itself again.</summary>
     public bool Told { get; private set; }
 
     /// <summary>The stage or the progress has changed.</summary>
     public event Action? Changed;
 
-    /// <summary>«Обновить» and «Повторить».</summary>
-    public async Task StartAsync(PendingUpdate update)
+    /// <summary>«Обновить» and «Повторить»; <paramref name="auto"/> - Glossa itself, then it stops at <see cref="UpdateStage.Ready"/>.</summary>
+    public async Task StartAsync(PendingUpdate update, bool auto = false)
     {
         if (Stage is UpdateStage.Downloading or UpdateStage.Restarting) return;
-        Update = update;
+        (Update, Auto) = (update, auto);
         using var cancel = _cancel = new CancellationTokenSource();
         Go(UpdateStage.Downloading);
         try
@@ -86,7 +90,8 @@ public sealed class AppUpdater(UpdateDownload download, AppVersion current, ILog
             _unpacked = await download.PrepareAsync(manifest, UpdateManifest.CurrentData, Work, progress, cancel.Token);
             log.Info($"update {current} -> {wanted}: {manifest.For(UpdateManifest.CurrentData).File} is checked and unpacked");
             cancel.Token.ThrowIfCancellationRequested(); // «Отмена» while it was being unpacked
-            if (inFront()) await RestartAsync();
+            if (Auto) UpdateDownload.Keep(manifest, Work); // no quiet moment today: the next start installs it
+            if (!Auto && inFront()) await RestartAsync();
             else Go(UpdateStage.Ready);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -104,8 +109,19 @@ public sealed class AppUpdater(UpdateDownload download, AppVersion current, ILog
         }
     }
 
+    /// <summary>The user has pressed «Обновить» for what Glossa is already doing by itself: from here on it is told in the window.</summary>
+    public void TakeOver() => Auto = false;
+
     /// <summary>«Отмена»: what has come stays on the disk, the next try goes on from there.</summary>
-    public void Cancel() => _cancel?.Cancel();
+    public void Cancel()
+    {
+        if (_cancel is not { } running) return;
+        Cancelled = DateTime.UtcNow;
+        running.Cancel();
+    }
+
+    /// <summary>When a download was last cancelled (UTC): it is not begun again by itself right after.</summary>
+    public DateTime? Cancelled { get; private set; }
 
     /// <summary>The user has closed the window's notice of this stage.</summary>
     public void Dismiss()
@@ -135,6 +151,34 @@ public sealed class AppUpdater(UpdateDownload download, AppVersion current, ILog
         {
             Fail(e);
         }
+    }
+
+    /// <summary>
+    /// The start of Glossa, before anything is loaded: a version downloaded earlier that found no quiet moment is handed over
+    /// to at once. False when there is none, or it cannot be done: then this start goes on as ever.
+    /// </summary>
+    /// <param name="tried">Notes the version as tried, before anything can go wrong with it.</param>
+    public static bool AtStart(UpdateDownload download, UpdateSettings updates, AppVersion current, ILog log, string[] relaunch, Action<string> tried)
+    {
+        try
+        {
+            if (UpdateAuto.Next(updates, current) is not { } next || UpdateJob.IsUnfinished(Work)
+                || download.Ready(Work, current, UpdateManifest.CurrentData) is not { } manifest || manifest.Version != next.Version) return false;
+            log.Info($"update {current} -> {next.Version}: downloaded earlier, installing at the start");
+            tried(next.Version);
+            CheckWritable();
+            var unpacked = Task.Run(() => download.PrepareAsync(manifest, UpdateManifest.CurrentData, Work, null, CancellationToken.None)).GetAwaiter().GetResult();
+            var job = new UpdateJob(Guid.NewGuid().ToString("N"), current.ToString(), next.Version, unpacked, Program, DataPaths.Root, Work, DataPaths.Logs, relaunch);
+            var file = Path.Combine(Work, "job.json");
+            job.Write(file);
+            if (UpdateApply.Launch(job, file)) return true;
+            log.Warn($"update: {next.Version} does not start on this PC");
+        }
+        catch (Exception e)
+        {
+            log.Error("update at the start", e); // whatever it is, the Glossa that is here must open
+        }
+        return false;
     }
 
     /// <summary>The new version was put back (<see cref="UpdateJob.Failed"/>): the window tells.</summary>

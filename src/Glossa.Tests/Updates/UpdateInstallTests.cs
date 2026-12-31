@@ -49,7 +49,13 @@ public sealed class UpdateInstallTests : IDisposable
         new(version, data, new UpdatePackage(app ?? UpdateManifest.AppFile(version), 100, sha ?? new string('a', 64)), new UpdatePackage(UpdateManifest.FullFile(version), 200, new string('b', 64)));
 
     [Fact]
-    public void A_signed_manifest_reads_back() => Assert.Equal(Manifest(), UpdateManifest.Read(Manifest().Sign(_key), PublicKey));
+    public void A_signed_manifest_reads_back()
+    {
+        var (made, signed) = (Manifest(), Manifest().Sign(_key));
+        var read = UpdateManifest.Read(signed, PublicKey)!;
+        Assert.Equal((made.Version, made.Data, made.App, made.Full), (read.Version, read.Data, read.App, read.Full));
+        Assert.Equal(signed, read.Signed);
+    }
 
     [Fact]
     public void A_manifest_of_another_key_or_with_a_changed_byte_is_refused()
@@ -166,6 +172,53 @@ public sealed class UpdateInstallTests : IDisposable
 
     private async Task<string> GetAsync(UpdateDownload download, int data = 1) =>
         await download.PrepareAsync(await download.ManifestAsync(V2, V1, default), data, At("updates"), null, default);
+
+    /// <summary>A version downloaded but not installed, as «Автообновление» leaves it for the next start.</summary>
+    private async Task KeptAsync(UpdateDownload download)
+    {
+        await GetAsync(download);
+        UpdateDownload.Keep(await download.ManifestAsync(V2, V1, default), At("updates"));
+    }
+
+    [Fact]
+    public async Task A_version_kept_for_the_next_start_is_installed_without_the_network()
+    {
+        await KeptAsync(Download(NewRelease()));
+        var offline = Download(new Dead());
+
+        var manifest = offline.Ready(At("updates"), V1, 1)!;
+        Assert.Equal("0.2.0", manifest.Version);
+        var unpacked = await offline.PrepareAsync(manifest, 1, At("updates"), null, default);
+        Assert.Equal("new exe", File.ReadAllText(Path.Combine(unpacked, "Glossa.exe")));
+
+        Assert.Null(offline.Ready(At("updates"), V1, 1)); // given out once: a start that fails on it does not fail forever
+    }
+
+    [Fact]
+    public async Task What_is_kept_must_still_be_signed_newer_and_whole()
+    {
+        var download = Download(NewRelease());
+        Assert.Null(download.Ready(At("updates"), V1, 1)); // nothing there
+
+        await KeptAsync(download);
+        Assert.Null(download.Ready(At("updates"), V2, 1)); // installed by hand meanwhile
+
+        await KeptAsync(download);
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Put(Manifest().Sign(stranger), "updates", "ready.json");
+        Assert.Null(download.Ready(At("updates"), V1, 1));
+
+        await KeptAsync(download);
+        File.WriteAllText(At("updates", UpdateManifest.AppFile("0.2.0")), "cut");
+        Assert.Null(download.Ready(At("updates"), V1, 1));
+
+        // The right size with other bytes gets no further than the unpacking.
+        await KeptAsync(download);
+        var zip = At("updates", UpdateManifest.AppFile("0.2.0"));
+        File.WriteAllBytes(zip, new byte[new FileInfo(zip).Length]);
+        var manifest = download.Ready(At("updates"), V1, 1)!;
+        Assert.Equal(UpdateProblem.Damaged, await ProblemOf(() => download.PrepareAsync(manifest, 1, At("updates"), null, default)));
+    }
 
     private static async Task<UpdateProblem> ProblemOf(Func<Task> work) => (await Assert.ThrowsAsync<UpdateException>(work)).Problem;
 

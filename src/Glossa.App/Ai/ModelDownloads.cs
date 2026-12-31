@@ -23,6 +23,8 @@ public sealed class ModelDownloads(HttpClient proxied, HttpClient direct, ILog l
 
     public bool IsRunning(string key) => _running.ContainsKey(key);
 
+    public bool AnyRunning => _running.Count > 0;
+
     public ModelProgress? ProgressOf(string key) => _progress.TryGetValue(key, out var p) ? p : null;
 
     /// <summary>How the text of a failed download starts (the wizard shortens it for its rows).</summary>
