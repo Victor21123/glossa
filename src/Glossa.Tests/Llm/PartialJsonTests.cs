@@ -61,7 +61,7 @@ public class PartialJsonTests
         var req = new CardRequest(hit, "ja", "ru", null, seed);
 
         var snap = PartialJson.Read("""
-            {"translation_ru": "плакать", "dictionary_form": "泣き", "reading": "なき", "synonyms": ["泣く", "むせぶ", "むせぶ"]}
+            {"translation_ru": "плакать", "dictionary_form": "泣き", "reading": "なき", "synonyms_ja": ["泣く", "むせぶ", "むせぶ"]}
             """);
         var card = CardService.Clean(CardService.Merge(req, snap, partial: false), req);
 

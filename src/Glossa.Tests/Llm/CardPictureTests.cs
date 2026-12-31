@@ -76,15 +76,15 @@ public class CardPictureTests
           ダサい); rude: an insult, contempt, or a scornful way to address or call someone (you idiot, scum, 废物, 混蛋,
           貴様, てめえ) - even when the word itself is ordinary; vulgar: swearing and obscene words (fuck, 卧槽);
           sexual: about sex or sexual body parts ("cock" about a rooster is neutral, about a penis it is sexual).
-        - "scene_ru": one short Russian sentence, at most 12 words, on what the word does in this TEXT: who or what it is
-          said about and the speaker's attitude (joy, anger, an insult, flirting, a joke). Only what the TEXT shows.
-          Never a word class ("noun") and never just "neutral".
+        - "scene_ru": 2-7 Russian words, not a sentence: what the speaker does or feels with this word HERE (joy at a win,
+          an angry insult, a sexual hint, a polite address, a demand to pay). The learner reads the translated TEXT
+          beside it: do not retell it. Never a word class ("noun") and never just "neutral".
         - "level": CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.
         - If the word is part of a phrasal verb, idiom or set expression in the text, describe the whole expression
           and put it in "dictionary_form".
         - "dictionary_form": the word, or that expression, as a dictionary lists it (went = go, 守った = 守る).
         - "reading": kana for Japanese, pinyin with tone marks for Chinese, IPA for other languages.
-        - "synonyms": up to 4 real words in the word's language, never the word itself; [] when there are none.
+        - "synonyms_en": up to 4 real English words a native speaker could say instead, never Russian ones and never the word itself; [] when there are none.
         - "key_forms": up to 4 forms a learner would not guess (go: went, gone); [] when all are regular or the word has none.
         - "picture": 1-3 English words to search a photo of what the word means in this sense ("fruit bat", "baseball
           bat", "crying child"); "" when this sense cannot be shown in a picture (grammar words, abstract ideas).

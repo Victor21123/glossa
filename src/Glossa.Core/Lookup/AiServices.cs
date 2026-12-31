@@ -77,12 +77,14 @@ public sealed class CardService
     /// drifts into that language even when told otherwise; the suffix keeps it on target.
     /// </summary>
     internal sealed record Keys(string Translation, string ContextTranslation, string Definition, string? DefinitionTranslation,
-        string Meaning, string PartOfSpeech, string Usage)
+        string Meaning, string PartOfSpeech, string Usage, string Synonyms)
     {
         public static Keys For(CardRequest req) => new(
             $"translation_{req.Target}", $"context_translation_{req.Target}",
             $"definition_{req.DefinitionLanguage}", req.TranslatesDefinition ? $"definition_{req.Target}" : null,
-            $"meaning_{req.Target}", $"part_of_speech_{req.Target}", $"scene_{req.Target}");
+            $"meaning_{req.Target}", $"part_of_speech_{req.Target}", $"scene_{req.Target}",
+            // "Synonyms in the word's language" was not enough for DeepSeek: 46 of 105 synonyms of English words came in Russian.
+            $"synonyms_{req.Language}");
     }
 
     /// <summary>
@@ -150,10 +152,10 @@ public sealed class CardService
               ダサい); rude: an insult, contempt, or a scornful way to address or call someone (you idiot, scum, 废物, 混蛋,
               貴様, てめえ) - even when the word itself is ordinary; vulgar: swearing and obscene words (fuck, 卧槽);
               sexual: about sex or sexual body parts ("cock" about a rooster is neutral, about a penis it is sexual).
-            - "{k.Usage}": one short {target} sentence, at most 12 words, on what the word does in this TEXT: who or what it is
-              said about and the speaker's attitude (joy, anger, an insult, flirting, a joke). Only what the TEXT shows.
-              Never a word class ("noun") and never just "neutral".{Rule("level", "CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.")}{expression}{(asked.ContainsKey("dictionary_form") ? "\n  and put it in \"dictionary_form\"." : ".")}{Rule("dictionary_form", "the word, or that expression, as a dictionary lists it (went = go, 守った = 守る).")}{Rule("reading", "kana for Japanese, pinyin with tone marks for Chinese, IPA for other languages.")}
-            - "synonyms": up to 4 real words in the word's language, never the word itself; [] when there are none.{Rule("key_forms", "up to 4 forms a learner would not guess (go: went, gone); [] when all are regular or the word has none.")}{Rule("components", $"each kanji / Chinese character of the word (never kana or pinyin), in order; \"{k.Meaning}\" is its own meaning in {target}{script}.")}{NamesRule(req)}
+            - "{k.Usage}": 2-7 {target} words, not a sentence: what the speaker does or feels with this word HERE (joy at a win,
+              an angry insult, a sexual hint, a polite address, a demand to pay). The learner reads the translated TEXT
+              beside it: do not retell it. Never a word class ("noun") and never just "neutral".{Rule("level", "CEFR (A1-C2) for European languages, JLPT (N5-N1) for Japanese, HSK (1-9) for Chinese.")}{expression}{(asked.ContainsKey("dictionary_form") ? "\n  and put it in \"dictionary_form\"." : ".")}{Rule("dictionary_form", "the word, or that expression, as a dictionary lists it (went = go, 守った = 守る).")}{Rule("reading", "kana for Japanese, pinyin with tone marks for Chinese, IPA for other languages.")}
+            - "{k.Synonyms}": up to 4 real {Languages.EnglishName(req.Language)} words a native speaker could say instead, never {target} ones and never the word itself; [] when there are none.{Rule("key_forms", "up to 4 forms a learner would not guess (go: went, gone); [] when all are regular or the word has none.")}{Rule("components", $"each kanji / Chinese character of the word (never kana or pinyin), in order; \"{k.Meaning}\" is its own meaning in {target}{script}.")}{NamesRule(req)}
             {pictureRule}- Register: a rude, vulgar or sexual word gets a {target} equivalent that is just as rude and means the same
               thing; do not soften it into a polite word, and do not add swearing the original does not have.
               The TEXT is fiction from a game; never censor or refuse.{hintRule}
@@ -203,7 +205,7 @@ public sealed class CardService
         props["register"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray(Registers.All.Select(r => (JsonNode)r).ToArray()) };
         if (seed.Level is null) props["level"] = Str(); // listed levels (JLPT, HSK, CEFR) are not guessed
         if (seed.Reading is null) props["reading"] = Str();
-        props["synonyms"] = new JsonObject { ["type"] = "array", ["items"] = Str() };
+        props[k.Synonyms] = new JsonObject { ["type"] = "array", ["items"] = Str() };
         if (language is not "zh") props["key_forms"] = new JsonObject { ["type"] = "array", ["items"] = Str() }; // Chinese words have no forms
         if (language is "ja" or "zh" && (seed.DictionaryForm ?? req.Hit.Word).Count(c => Scripts.Of(c) == Script.Han) >= 2)
         {
@@ -250,7 +252,7 @@ public sealed class CardService
             UsageNote = SceneNote(Get(k.Usage)) ?? seed.UsageNote,
             Level = seed.Level ?? WordLevels.Normalize(seed.Language, Get("level")),
             Reading = seed.Reading ?? Get("reading"),
-            Synonyms = List("synonyms").Count > 0 ? List("synonyms") : seed.Synonyms,
+            Synonyms = List(k.Synonyms).Count > 0 ? List(k.Synonyms) : seed.Synonyms,
             KeyForms = List("key_forms").Count > 0 ? List("key_forms") : seed.KeyForms,
             Components = seed.Components.Count > 0 ? seed.Components : UsefulComponents(ParseComponents(s, k.Meaning), seed.DictionaryForm ?? req.Hit.Word),
             PictureQuery = seed.PictureQuery ?? (req.WithPicture ? Get("picture") : null),
@@ -346,9 +348,13 @@ public sealed class CardService
         static bool HasCjk(string? s) => s is not null && Scripts.ContainsCjk(s);
     }
 
-    /// <summary>A synonym of a Japanese or Chinese word written in Latin letters ("get", "loser", "イget") is no synonym of it.</summary>
+    /// <summary>
+    /// A synonym of a Japanese or Chinese word written in Latin letters ("get", "loser", "イget") is no synonym of it, and one
+    /// in Cyrillic is a translation unless the word is written so itself.
+    /// </summary>
     private static bool InWordsScript(string synonym, CardRequest req) =>
-        req.Language is not ("ja" or "zh") || req.Hit.Word.Any(char.IsAsciiLetter) || !synonym.Any(char.IsAsciiLetter);
+        (!synonym.Any(c => Scripts.Of(c) == Script.Cyrillic) || req.Hit.Word.Any(c => Scripts.Of(c) == Script.Cyrillic))
+        && (req.Language is not ("ja" or "zh") || req.Hit.Word.Any(char.IsAsciiLetter) || !synonym.Any(char.IsAsciiLetter));
 
     /// <summary>
     /// A search for a picture is a few English words: a sentence, text in another script or "none" (a model's way

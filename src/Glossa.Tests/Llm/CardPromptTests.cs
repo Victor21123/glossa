@@ -67,7 +67,7 @@ public sealed class CardPromptTests
         Assert.Equal(["くそ"], CardService.Clean(card, request).Synonyms);
 
         var english = Request("horny", "I'm so horny.", "en");
-        Assert.Equal(["turned on"], CardService.Clean(new WordCard { Word = "horny", Language = "en", Synonyms = ["turned_on"] }, english).Synonyms);
+        Assert.Equal(["turned on"], CardService.Clean(new WordCard { Word = "horny", Language = "en", Synonyms = ["turned_on", "возбуждённый"] }, english).Synonyms);
     }
 
     [Theory]
