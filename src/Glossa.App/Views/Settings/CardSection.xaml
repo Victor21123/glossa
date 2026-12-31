@@ -208,7 +208,7 @@
 
                 <HeaderedContentControl Header="Фон карточки" Tag="{Binding DiscoHint}" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
-                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Tint}" HorizontalAlignment="Left" Margin="0,5,0,0" />
+                        <CheckBox Content="Свой оттенок" IsChecked="{Binding Tint}" HorizontalAlignment="Left" Margin="0,7,0,0" />
                         <StackPanel Width="280" HorizontalAlignment="Left" Margin="0,14,0,0"
                                     Visibility="{Binding Tint, Converter={StaticResource BoolToVis}}">
                             <Slider Minimum="0" Maximum="359" SmallChange="5" LargeChange="20" Value="{Binding TintHue}" />
@@ -229,15 +229,11 @@
                 <Border Style="{StaticResource GroupRule}" />
 
                 <HeaderedContentControl Header="Перевод по клику" Style="{StaticResource SettingRow}">
-                    <DockPanel>
-                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideTranslation}" VerticalAlignment="Center" />
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="перевод скрыт, пока не нажмёшь Пробел" />
-                    </DockPanel>
+                    <CheckBox Content="Перевод скрыт, пока не нажмёшь Пробел" IsChecked="{Binding HideTranslation}" HorizontalAlignment="Left" />
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Не попадать в запись" Style="{StaticResource SettingRow}">
-                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideFromCapture}" HorizontalAlignment="Left" />
+                <HeaderedContentControl Header="Запись экрана" Style="{StaticResource SettingRow}">
+                    <CheckBox Content="Не попадать в запись" IsChecked="{Binding HideFromCapture}" HorizontalAlignment="Left" />
                 </HeaderedContentControl>
             </StackPanel>
 

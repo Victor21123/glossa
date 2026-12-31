@@ -103,16 +103,12 @@
                         </ListBox>
                         <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap"
                                    Text="{Binding DuringLookupNote}" />
-                        <DockPanel Margin="0,14,0,0">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MarkKnownWords}" VerticalAlignment="Top" Margin="0,1,0,0" />
-                            <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" TextWrapping="Wrap"
-                                       Text="Отмечать на стоп-кадре слова из словаря." />
-                        </DockPanel>
-                        <DockPanel x:Name="OtherMonitorRow" Margin="0,14,0,0">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CardOnOtherMonitor}" VerticalAlignment="Top" Margin="0,1,0,0" />
-                            <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" TextWrapping="Wrap"
-                                       Text="Карточка на другом мониторе, если она выбивает игру из полного экрана." />
-                        </DockPanel>
+                        <CheckBox IsChecked="{Binding MarkKnownWords}" HorizontalAlignment="Left" Margin="0,14,0,0">
+                            <TextBlock TextWrapping="Wrap" Text="Отмечать на стоп-кадре слова из словаря" />
+                        </CheckBox>
+                        <CheckBox x:Name="OtherMonitorRow" IsChecked="{Binding CardOnOtherMonitor}" HorizontalAlignment="Left" Margin="0,12,0,0">
+                            <TextBlock TextWrapping="Wrap" Text="Карточка на другом мониторе, если она выбивает игру из полного экрана" />
+                        </CheckBox>
                     </StackPanel>
                 </HeaderedContentControl>
 

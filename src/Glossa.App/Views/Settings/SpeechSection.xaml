@@ -70,8 +70,8 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Произносить сразу" Style="{StaticResource SettingRow}">
-                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoPlayAudio}" HorizontalAlignment="Left" />
+                <HeaderedContentControl Header="Найденное слово" Style="{StaticResource SettingRow}">
+                    <CheckBox Content="Произносить сразу" IsChecked="{Binding AutoPlayAudio}" HorizontalAlignment="Left" />
                 </HeaderedContentControl>
 
                 <HeaderedContentControl Header="Кэш звука" Style="{StaticResource SettingRow}">

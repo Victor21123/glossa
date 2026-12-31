@@ -98,7 +98,7 @@
                                     <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,20 V5 M7,10 L12,5 L17,10" ToolTip="Выше в карточке" Click="OnUp" />
                                     <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,4 V19 M7,14 L12,19 L17,14" ToolTip="Ниже в карточке" Click="OnDown"
                                             Margin="2,0,14,0" />
-                                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" ToolTip="Показывать в карточке" />
+                                    <CheckBox IsChecked="{Binding Enabled}" ToolTip="Показывать в карточке" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
@@ -116,8 +116,8 @@
                                             Style="{StaticResource SettingRow}">
                         <ComboBox Width="110" HorizontalAlignment="Left" SelectedItem="{Binding EntriesPerDictionary}" x:Name="EntryCounts" />
                     </HeaderedContentControl>
-                    <HeaderedContentControl Header="Подсказывать ИИ значения из справочников" Style="{StaticResource SettingRow}">
-                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HintAi}" />
+                    <HeaderedContentControl Header="Подсказка для ИИ" Style="{StaticResource SettingRow}">
+                        <CheckBox Content="Давать значения из справочников" IsChecked="{Binding HintAi}" HorizontalAlignment="Left" />
                     </HeaderedContentControl>
                 </StackPanel>
                 <TextBlock Text="{Binding Status}" Style="{StaticResource Note}" Margin="0,12,0,0" />

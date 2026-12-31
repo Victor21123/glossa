@@ -110,7 +110,7 @@
                     <HeaderedContentControl Header="Окно игры" Style="{StaticResource SettingRowTop}">
                         <StackPanel>
                             <ContentControl x:Name="WindowStatus" />
-                            <CheckBox x:Name="BorderlessSwitch" Style="{StaticResource Switch}" Margin="0,12,0,0"
+                            <CheckBox x:Name="BorderlessSwitch" Margin="0,12,0,0"
                                       Content="Убирать рамку окна и растягивать его на весь экран" Click="OnBorderless" />
                             <TextBlock x:Name="WindowNote" Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap" />
                         </StackPanel>

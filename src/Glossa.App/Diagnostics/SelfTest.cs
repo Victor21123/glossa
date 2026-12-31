@@ -132,7 +132,7 @@ internal static class SelfTest
                 after.GlossaCpu - before.GlossaCpu, after.ServerCpu - before.ServerCpu, after.GlossaMb, after.ServerMb, after.VramFreeMb,
                 shown?.Hit.Context, card));
         }
-        // The first words again: «Помнить готовые карточки» must open them at once, without the AI.
+        // The first words again: «Готовые карточки» must open them at once, without the AI.
         foreach (var c in cases.Where(c => points.ContainsKey(c.Id)).Take(3))
         {
             var (x, y) = points[c.Id];

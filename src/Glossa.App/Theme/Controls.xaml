@@ -347,15 +347,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}"
+                    <DockPanel Background="Transparent">
+                        <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}"
                                 Background="Transparent" VerticalAlignment="Center">
                             <Path x:Name="Tick" Data="M3.5,9 L7.5,13 L14.5,5" Stroke="{DynamicResource Surface}" StrokeThickness="2.4"
                                   StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" Visibility="Collapsed"
                                   Margin="-1.5,-1.5,0,0" />
                         </Border>
                         <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
-                    </StackPanel>
+                    </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Ink}" />

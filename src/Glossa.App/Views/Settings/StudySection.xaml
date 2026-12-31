@@ -158,7 +158,7 @@
                 <HeaderedContentControl Header="Напоминания" Tag="{Binding RemindersHint}" IsEnabled="{Binding Notifications}" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StudyReminders}" VerticalAlignment="Center" />
+                            <CheckBox Content="Напоминать в" IsChecked="{Binding StudyReminders}" VerticalAlignment="Center" />
                             <ComboBox Width="100" Margin="16,0,0,0" SelectedValuePath="Content" SelectedValue="{Binding StudyReminderFirst}"
                                       IsEnabled="{Binding StudyReminders}">
                                 <ComboBoxItem Content="17:00" /><ComboBoxItem Content="18:00" /><ComboBoxItem Content="19:00" />

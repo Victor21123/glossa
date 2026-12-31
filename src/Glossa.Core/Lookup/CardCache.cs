@@ -2,7 +2,7 @@ namespace Glossa.Core.Lookup;
 
 /// <summary>
 /// Finished cards by key (word and line), the most recently used kept: a re-read dialogue or a menu opens without
-/// the AI (Настройки → Нагрузка на ПК → «Помнить готовые карточки»). Used from the UI thread only.
+/// the AI (Настройки → Нагрузка на ПК → «Готовые карточки»). Used from the UI thread only.
 /// </summary>
 public sealed class CardCache(int capacity)
 {
