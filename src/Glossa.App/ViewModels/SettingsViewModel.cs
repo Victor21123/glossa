@@ -242,13 +242,28 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     /// <summary>"local" or a user endpoint's name: who writes the word card.</summary>
-    public string DictionaryEngine { get => S.DictionaryEngine; set => Set(() => S.DictionaryEngine = value ?? "local"); }
+    public string DictionaryEngine
+    {
+        get => S.DictionaryEngine;
+        set => Set(() => S.DictionaryEngine = value ?? "local", also: nameof(LineEngines));
+    }
 
     /// <summary>"local" or a user endpoint's name: who translates the line.</summary>
     public string TranslatorEngine { get => S.TranslatorEngine; set => Set(() => S.TranslatorEngine = value ?? "local"); }
 
     public IReadOnlyList<EngineChoice> Engines =>
         [new("local", "Локальная модель"), .. S.CustomEndpoints.Where(e => e.Name.Length > 0).Select(e => new EngineChoice(e.Name, e.Name))];
+
+    /// <summary>The same for the line: without an API of its own it goes to whoever writes the card.</summary>
+    public IReadOnlyList<EngineChoice> LineEngines =>
+        [new("local", S.CardEndpoint() is null ? "Локальная модель" : "Как у карточки"), .. Engines.Skip(1)];
+
+    /// <summary>One engine for the card and the line at once (the DeepSeek row).</summary>
+    public void UseEngine(string engine)
+    {
+        S.DictionaryEngine = S.TranslatorEngine = engine;
+        EndpointsChanged();
+    }
 
     /// <summary>
     /// The endpoints list changed (added, removed, renamed): engines that pointed at a missing one fall back to the
@@ -260,6 +275,7 @@ public sealed class SettingsViewModel : ObservableObject
         if (S.DictionaryEngine != "local" && !names.Contains(S.DictionaryEngine)) S.DictionaryEngine = "local";
         if (S.TranslatorEngine != "local" && !names.Contains(S.TranslatorEngine)) S.TranslatorEngine = "local";
         OnPropertyChanged(nameof(Engines));
+        OnPropertyChanged(nameof(LineEngines));
         OnPropertyChanged(nameof(DictionaryEngine));
         OnPropertyChanged(nameof(TranslatorEngine));
         Changed(null);

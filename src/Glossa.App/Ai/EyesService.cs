@@ -56,7 +56,7 @@ public sealed class EyesService : IDisposable
     public event Action<string>? Notice;
 
     /// <summary>The eyes read for the current settings: on, downloaded, and the model's own sight not trusted with stylized text.</summary>
-    public bool UsesEyes(AppSettings s) => s.LocalAi.Mode != "off" && s.LocalAi.UsesEyes(s.Eyes);
+    public bool UsesEyes(AppSettings s) => s.LocalAi.Mode != "off" && !s.ReadsInCloud() && s.LocalAi.UsesEyes(s.Eyes);
 
     public bool IsAlive => _host.IsAlive(Role);
 

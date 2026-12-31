@@ -42,7 +42,10 @@ public sealed class KeyStore(string path)
             else all[name] = Convert.ToBase64String(
                 ProtectedData.Protect(Encoding.UTF8.GetBytes(key.Trim()), null, DataProtectionScope.CurrentUser));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+            // Written beside and moved over: a crash half way must not cost the user every key.
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, path, overwrite: true);
         }
     }
 
@@ -64,6 +67,7 @@ public sealed class KeyStore(string path)
         }
         catch (JsonException)
         {
+            File.Copy(path, path + ".broken", overwrite: true); // the next save starts a new file
             return [];
         }
     }

@@ -394,6 +394,13 @@ public partial class MainWindow : Window
         if (HomePage.IsVisible) HomePage.RefreshAi();
         var s = _services.Settings.LocalAi;
         var loaded = _services.Ai.Current?.Dictionary is not null;
+        if (_services.Settings.CardEndpoint() is { } api)
+        {
+            AiStatus.Text = $"ИИ: {api.Name}, через интернет";
+            AiDot.SetResourceReference(Shape.FillProperty, "Good");
+            AiDot.SetResourceReference(Shape.StrokeProperty, "Good");
+            return;
+        }
         var state = s.Mode == "off" ? "выключена" : loaded ? "готова"
             : !s.HasModel(s.Profile) ? Setup.DownloadStatus.Of(_services, s.Profile) ?? Settings.ProfileTile.Absent(s.Profile)
             : !s.HasRuntime() ? (Setup.DownloadStatus.Of(_services, Ai.ModelDownloads.Runtime) is { } engine ? $"ждёт движок ({engine})" : "без движка llama.cpp")

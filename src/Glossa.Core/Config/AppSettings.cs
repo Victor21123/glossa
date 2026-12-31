@@ -21,7 +21,7 @@ public sealed class AppSettings
     /// </summary>
     public int SettingsVersion { get; set; }
 
-    public const int CurrentSettingsVersion = 1;
+    public const int CurrentSettingsVersion = 2;
 
     /// <summary>The new defaults for a file from an older Glossa; a value that differs from the old default is the user's and stays.</summary>
     public void Upgrade()
@@ -29,6 +29,9 @@ public sealed class AppSettings
         // 1 (2026-10-11, the user: "Делаем Б"): in a game the model left after 3 minutes without lookups, and the next card
         // waited for it to load again; now 15. A 3 in an old file is the old default, not a choice.
         if (SettingsVersion < 1 && Performance.GameIdleUnloadMinutes == 3) Performance.GameIdleUnloadMinutes = 15;
+        // 2 (2026-12-31): the "DeepSeek" preset named a model the service has switched off since.
+        if (SettingsVersion < 2)
+            foreach (var e in CustomEndpoints.Where(e => e.IsDeepSeek && Llm.DeepSeek.IsRetired(e.Model))) e.Model = Llm.DeepSeek.Flash;
         SettingsVersion = CurrentSettingsVersion;
     }
 
@@ -94,6 +97,18 @@ public sealed class AppSettings
 
     /// <summary>"local" or the name of a custom endpoint.</summary>
     public string TranslatorEngine { get; set; } = "local";
+
+    /// <summary>The user's endpoint that writes the card, or null for the local model.</summary>
+    public CustomEndpoint? CardEndpoint() => CustomEndpoints.FirstOrDefault(e => e.Name == DictionaryEngine);
+
+    /// <summary>The user's endpoint that translates lines: its own one, else the card's; null for the local model.</summary>
+    public CustomEndpoint? LineEndpoint() => CustomEndpoints.FirstOrDefault(e => e.Name == TranslatorEngine) ?? CardEndpoint();
+
+    /// <summary>Which models answer now: part of the key of every remembered card and translation.</summary>
+    public string AnswersBy() => $"{CardEndpoint()?.Model}@{DictionaryEngine}|{LineEndpoint()?.Model}@{TranslatorEngine}|{LocalAi.Profile}";
+
+    /// <summary>The card's endpoint also reads pictures of the screen (DeepSeek Flash), so no local sight is needed.</summary>
+    public bool ReadsInCloud() => Performance.VisionReading != "off" && CardEndpoint() is { IsDeepSeek: true, Model: Llm.DeepSeek.Flash };
 
     public PopupSettings Popup { get; set; } = new();
 
@@ -540,6 +555,13 @@ public sealed class CustomEndpoint
     public string BaseUrl { get; set; } = "";
     public string Model { get; set; } = "";
     public StructuredOutputMode Structured { get; set; } = StructuredOutputMode.JsonSchema;
+
+    [JsonIgnore]
+    public bool IsDeepSeek => DeepSeek.Is(BaseUrl);
+
+    /// <summary>A server on this PC (LM Studio, Ollama).</summary>
+    [JsonIgnore]
+    public bool IsLocal => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && u.IsLoopback;
 }
 
 public sealed class PopupSettings

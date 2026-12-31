@@ -386,7 +386,7 @@ public sealed class LookupController(
     private void NoText(Run run, string? why = null, bool hint = true)
     {
         // A stylized font is the usual reason on the 12B and E4B, and without the eyes it reads worse.
-        why ??= hint && run.Settings.LocalAi.MissesEyes(run.Settings.Eyes)
+        why ??= hint && !run.Settings.ReadsInCloud() && run.Settings.LocalAi.MissesEyes(run.Settings.Eyes)
             ? "стилизованный шрифт лучше читают Глаза: Настройки -> ИИ и модели -> Глаза -> Скачать" : null;
         vm.ShowMessage(why is null ? "Под курсором не найден текст" : $"Под курсором не найден текст ({why})");
         popup.ShowNear(new PixelRect(run.Cursor.X, run.Cursor.Y, run.Cursor.X + 1, run.Cursor.Y + 1));
@@ -400,7 +400,7 @@ public sealed class LookupController(
     private async Task SeeAsync(Run run, OcrPage page)
     {
         var (cursor, ct) = (run.Cursor, run.Ct);
-        vm.ShowMessage(ai.Current is null ? "Загружаю модель..." : "Читаю текст по картинке...");
+        vm.ShowMessage(ai.MustLoad ? "Загружаю модель..." : "Читаю текст по картинке...");
         vm.IsBusy = true;
         popup.ShowNear(new PixelRect(cursor.X, cursor.Y, cursor.X + 1, cursor.Y + 1));
         PointReading? seen = null;
@@ -549,7 +549,8 @@ public sealed class LookupController(
         vm.Begin(hit, seed, lang, library.Contains(lang, seed.DictionaryForm ?? hit.Word));
         if (ds.ShowInPopup) vm.Dictionaries = ToItems(sections);
         // Sight that reads stylized text poorly (12B, E4B: neon 0-1 of 3, measured 2026-09-30): its word is marked.
-        var sightTrusted = ModelCatalog.For(s.LocalAi.Profile)?.ReadsStylized == true;
+        // DeepSeek's has not been measured on game fonts yet, so its word is marked as well.
+        var sightTrusted = s.CardEndpoint() is null && ModelCatalog.For(s.LocalAi.Profile)?.ReadsStylized == true;
         if (run.Seen && !sightTrusted) vm.SetRecognition(unsure: true, readFrom: null);
         popup.ShowNear(hit.Box);
         run.Card = sw.ElapsedMilliseconds;
@@ -573,7 +574,7 @@ public sealed class LookupController(
         }
 
         // The same word in the same line again (a re-read dialogue, a menu): the card is already known.
-        string CacheKey() => $"{lang}|{target}|{s.DictionaryEngine}|{s.LocalAi.Profile}|{s.MeaningPictures}|{hit.Word}|{hit.Context}";
+        string CacheKey() => $"{lang}|{target}|{s.AnswersBy()}|{s.MeaningPictures}|{hit.Word}|{hit.Context}";
         var cacheKey = CacheKey();
         bool Cached()
         {
@@ -617,7 +618,7 @@ public sealed class LookupController(
         AiClients clients;
         try
         {
-            if (ai.Current is null) vm.Status = "Загружаю модель...";
+            if (ai.MustLoad) vm.Status = "Загружаю модель...";
             clients = await ai.GetAsync(ct, context.Choices?.Ai == "lowvram" ? "lowvram" : null);
             ct.ThrowIfCancellationRequested();
         }
@@ -742,7 +743,17 @@ public sealed class LookupController(
             }
         }
         if (unpainted is not null) vm.Apply(unpainted);
-        await translation;
+        // The card is ready whatever became of the line: without it the word is still shown and kept.
+        string? lineError = null;
+        try
+        {
+            await translation;
+        }
+        catch (LlmException ex)
+        {
+            lineError = ex.Message;
+            log.Warn($"lookup '{hit.Word}': the line was not translated ({ex.Message})");
+        }
         if (dedicatedTranslator) pending.Card = pending.Card with { ContextTranslation = vm.ContextTranslation };
 
         // Nothing offline for the form on screen, but the AI named the dictionary form: look that up instead.
@@ -759,6 +770,7 @@ public sealed class LookupController(
             vm.SetDictionaryMark(check.Matches);
 
         vm.IsBusy = false;
+        if (lineError is not null) vm.Status = "Реплика не переведена: " + lineError;
         // "ИИ 2,1 с · gemma26b": the local profile name or the user's endpoint name, as in the mockups.
         var endpoint = clients.Dictionary.Endpoint;
         vm.Timing = string.Format(Russian, "ИИ {0:0.0} с, {1}", sw.Elapsed.TotalSeconds, endpoint.IsLocal ? s.LocalAi.Profile : endpoint.Name);
@@ -767,7 +779,7 @@ public sealed class LookupController(
         Report(string.Format(Russian, "слово \"{0}\", {1:0.0} с", hit.Word, sw.Elapsed.TotalSeconds), ok: true, sw.Elapsed.TotalSeconds, model,
             Stages(tFirst, sw.ElapsedMilliseconds));
 
-        if (pending.Card.Error is null && !ct.IsCancellationRequested) _cache.Put(cacheKey, pending.Card);
+        if (pending.Card.Error is null && lineError is null && !ct.IsCancellationRequested) _cache.Put(cacheKey, pending.Card);
         if (Keeps(pending, run, s) && pending.Card.Error is null && !ct.IsCancellationRequested) Save(pending);
         }
     }
@@ -915,7 +927,7 @@ public sealed class LookupController(
             && (text.Length == 0 || VisionReading.ReadWholeZone(page, VisionReading.DoubtfulWords(page, words, cjk, s.NativeLanguage, forced).Count, zone)))
         {
             vm.BeginTranslation(text, forced ?? (text.Length > 0 ? Languages.DetectText(text, s.PreferredCjk) : s.PreferredCjk));
-            vm.Status = ai.Current is null ? "Загружаю модель..." : "Читаю текст по картинке...";
+            vm.Status = ai.MustLoad ? "Загружаю модель..." : "Читаю текст по картинке...";
             popup.ShowNear(zone);
             if (await ReadZoneByEyesAsync(frame, zone, context.Choices?.Ai, ct) is { } seen)
             {
@@ -942,7 +954,7 @@ public sealed class LookupController(
 
         if (context.Choices?.Ai != "off" && !readByEyes)
         {
-            if (ai.Current is null) vm.Status = "Загружаю модель...";
+            if (ai.MustLoad) vm.Status = "Загружаю модель...";
             var reread = await ReadZoneAgainAsync(frame, page, forced, cjk, context.Choices?.Ai, ct);
             if (!ReferenceEquals(reread, page) && TextBlocks.Joined(reread) is { Length: > 0 } fixedText && fixedText != text)
             {
@@ -1062,7 +1074,7 @@ public sealed class LookupController(
         LastAppExe = context.Exe;
         log.Info($"translate line [{lang}] {block.Text.Length} chars, ocr {tOcr} ms, card {tCard} ms");
 
-        if (ai.Current is null && context.Choices?.Ai != "off") vm.Status = "Загружаю модель...";
+        if (ai.MustLoad && context.Choices?.Ai != "off") vm.Status = "Загружаю модель...";
         var (text, model) = await TranslateTextAsync(block.Text, lang, target, context.Choices?.Ai, t => vm.ContextTranslation = t, ct);
         vm.ContextTranslation = text;
         LastTranslation = (block.Text, text);
@@ -1171,7 +1183,7 @@ public sealed class LookupController(
     public async Task<(string Text, string Model)> TranslateTextAsync(string text, string lang, string target, string? gameAi,
         Action<string>? shown, CancellationToken ct)
     {
-        var key = $"{target}|{TextBlocks.Key(text)}";
+        var key = $"{settings().AnswersBy()}|{target}|{TextBlocks.Key(text)}";
         lock (_translations)
         {
             if (_translations.TryGetValue(key, out var known))
@@ -1190,6 +1202,7 @@ public sealed class LookupController(
             result = sofar.Trim();
             shown?.Invoke(result);
         }
+        if (result.Length == 0) throw new LlmException($"{llm.Endpoint.Name}: пустой ответ, повтори");
         lock (_translations)
         {
             if (_translations.Count >= 500) _translations.Clear();

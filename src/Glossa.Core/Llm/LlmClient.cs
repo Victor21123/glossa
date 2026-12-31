@@ -25,6 +25,8 @@ public sealed record LlmEndpoint(
     StructuredOutputMode Structured = StructuredOutputMode.JsonSchema)
 {
     public bool IsLocal => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) && u.IsLoopback;
+
+    public bool IsDeepSeek => DeepSeek.Is(BaseUrl);
 }
 
 public enum StructuredOutputMode
@@ -59,7 +61,11 @@ public interface ILlmClient
     IAsyncEnumerable<string> StreamAsync(LlmRequest request, CancellationToken ct);
 }
 
-public sealed class LlmException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class LlmException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>The HTTP status of a refusal; null when the service did not answer at all.</summary>
+    public int? Status { get; init; }
+}
 
 /// <summary>Client for the OpenAI chat-completions wire format, including llama-server.</summary>
 public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint) : ILlmClient
@@ -69,51 +75,127 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
     public async IAsyncEnumerable<string> StreamAsync(LlmRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
         var json = BuildBody(request).ToJsonString();
-        HttpResponseMessage resp;
-        try
+        // A cloud service that falls silent is given up, not waited for: the card would spin with no word of why. A local
+        // server has its own limits (loading, a long line on the processor).
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        void Heard()
         {
-            resp = await SendAsync(json, ct).ConfigureAwait(false);
+            if (!Endpoint.IsLocal) quiet.CancelAfter(Silence);
         }
-        catch (HttpRequestException)
+        Heard();
+        using var resp = await OpenAsync(json, quiet.Token, ct).ConfigureAwait(false);
+        await using var stream = await resp.Content.ReadAsStreamAsync(quiet.Token).ConfigureAwait(false);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        // Reasoning models may still think aloud despite enable_thinking=false, and a proxy may glue chunks together.
+        var thinking = new ThinkFilter();
+        while (await NextLineAsync(reader, quiet.Token, ct).ConfigureAwait(false) is { } line)
         {
-            // A kept-alive connection the server closed at that moment fails before anything is sent back.
-            // Nothing was streamed yet, so one retry on a fresh connection is safe.
+            // Lines that start with ":" only keep the connection alive while the request waits its turn: still silence.
+            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
+            Heard();
+            var data = line[5..].Trim();
+            if (data == "[DONE]") break;
+
+            var delta = ExtractDelta(data);
+            if (string.IsNullOrEmpty(delta)) continue;
+            var shown = thinking.Feed(delta);
+            if (shown.Length > 0) yield return shown;
+        }
+        var rest = thinking.Flush();
+        if (rest.Length > 0) yield return rest;
+    }
+
+    /// <summary>How long a cloud service may send nothing before the request is given up.</summary>
+    internal TimeSpan Silence { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The wait before the one repeat of a request a cloud service was too busy for.</summary>
+    internal TimeSpan BusyPause { get; init; } = TimeSpan.FromMilliseconds(700);
+
+    /// <summary>
+    /// The answer's headers. Repeated once when nothing was streamed yet and a second try can help: the connection failed
+    /// (a kept-alive one the server closed at that moment), or a cloud service was too busy.
+    /// </summary>
+    private async Task<HttpResponseMessage> OpenAsync(string json, CancellationToken quiet, CancellationToken ct)
+    {
+        for (var last = false; ; last = true)
+        {
+            HttpResponseMessage resp;
             try
             {
-                resp = await SendAsync(json, ct).ConfigureAwait(false);
+                resp = await SendAsync(json, quiet).ConfigureAwait(false);
             }
             catch (HttpRequestException ex)
             {
+                if (!last) continue;
                 throw new LlmException($"{Endpoint.Name}: нет соединения ({ex.Message})", ex);
             }
-        }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                throw NoAnswer(ex);
+            }
+            if (resp.IsSuccessStatusCode) return resp;
 
-        using (resp)
+            using (resp)
+            {
+                var status = (int)resp.StatusCode;
+                if (!last && !Endpoint.IsLocal && status is 429 or >= 500)
+                {
+                    await Task.Delay(BusyPause, ct).ConfigureAwait(false);
+                    continue;
+                }
+                var body = await ReadBodyAsync(resp, quiet, ct).ConfigureAwait(false);
+                throw new LlmException(Explain(status, body)) { Status = status };
+            }
+        }
+    }
+
+    private async Task<string> ReadBodyAsync(HttpResponseMessage resp, CancellationToken quiet, CancellationToken ct)
+    {
+        try
         {
-            if (!resp.IsSuccessStatusCode)
-            {
-                var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                throw new LlmException($"{Endpoint.Name}: HTTP {(int)resp.StatusCode} {Trim(body, 300)}");
-            }
-
-            await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            // Reasoning models may still think aloud despite enable_thinking=false, and a proxy may glue chunks together.
-            var thinking = new ThinkFilter();
-            while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
-            {
-                if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
-                var data = line[5..].Trim();
-                if (data == "[DONE]") break;
-
-                var delta = ExtractDelta(data);
-                if (string.IsNullOrEmpty(delta)) continue;
-                var shown = thinking.Feed(delta);
-                if (shown.Length > 0) yield return shown;
-            }
-            var rest = thinking.Flush();
-            if (rest.Length > 0) yield return rest;
+            return await resp.Content.ReadAsStringAsync(quiet).ConfigureAwait(false);
         }
+        catch (Exception ex) when (ex is HttpRequestException or IOException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return ""; // the status alone says enough
+        }
+    }
+
+    /// <summary>The next line of the stream; a broken or silent connection is an <see cref="LlmException"/>, never a cancellation.</summary>
+    private async Task<string?> NextLineAsync(StreamReader reader, CancellationToken quiet, CancellationToken ct)
+    {
+        try
+        {
+            return await reader.ReadLineAsync(quiet).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw NoAnswer(ex);
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException)
+        {
+            throw new LlmException($"{Endpoint.Name}: связь оборвалась посреди ответа, повтори", ex);
+        }
+    }
+
+    private LlmException NoAnswer(Exception ex) => new($"{Endpoint.Name}: нет ответа, повтори или проверь интернет", ex);
+
+    /// <summary>A refusal in words the user can act on; an unusual one with the service's own text.</summary>
+    private string Explain(int status, string body)
+    {
+        if (!Endpoint.IsLocal)
+        {
+            var what = status switch
+            {
+                401 => "ключ не подошёл. Проверь его: Настройки -> ИИ и модели",
+                402 => "на счёте закончились деньги",
+                429 => "слишком много запросов, повтори через минуту",
+                >= 500 => $"сервис перегружен или не работает ({status}), повтори позже",
+                _ => null,
+            };
+            if (what is not null) return $"{Endpoint.Name}: {what}";
+        }
+        return $"{Endpoint.Name}: HTTP {status} {Trim(body, 300)}";
     }
 
     private Task<HttpResponseMessage> SendAsync(string body, CancellationToken ct)
@@ -133,7 +215,7 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
     internal JsonObject BuildBody(LlmRequest r)
     {
         var messages = new JsonArray();
-        foreach (var m in r.Messages)
+        foreach (var m in WithShape(r))
             messages.Add(new JsonObject { ["role"] = m.Role, ["content"] = m.Image is null ? m.Content : WithImage(m) });
 
         var body = new JsonObject
@@ -162,6 +244,9 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
             body["cache_prompt"] = true;
         }
 
+        // DeepSeek thinks before every answer unless told not to: seconds of waiting, and the thoughts eat max_tokens.
+        if (Endpoint.IsDeepSeek) body["thinking"] = new JsonObject { ["type"] = "disabled" };
+
         if (r.JsonSchema is not null)
         {
             body["response_format"] = Endpoint.Structured switch
@@ -184,6 +269,21 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
         return body;
     }
 
+    /// <summary>
+    /// The messages, with the shape of the answer written into the last one when the server does not enforce the schema
+    /// itself (json_object, or nothing at all).
+    /// </summary>
+    private IEnumerable<LlmMessage> WithShape(LlmRequest r)
+    {
+        if (r.JsonSchema is null || Endpoint.Structured == StructuredOutputMode.JsonSchema || r.Messages.Count == 0) return r.Messages;
+        var last = r.Messages[^1];
+        return [.. r.Messages.Take(r.Messages.Count - 1), last with
+        {
+            Content = last.Content.TrimEnd() + "\n\nReply with one json object with exactly these keys in this order (\"a|b\" - pick one), nothing else:\n"
+                + JsonShape.Of(r.JsonSchema),
+        }];
+    }
+
     /// <summary>The picture first, then the text: the order the vision chat templates expect.</summary>
     private static JsonArray WithImage(LlmMessage m) =>
     [
@@ -195,11 +295,14 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
         new JsonObject { ["type"] = "text", ["text"] = m.Content },
     ];
 
-    private static string? ExtractDelta(string json)
+    private string? ExtractDelta(string json)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // An answer that began well can still fail: the service says so inside the stream.
+            if (doc.RootElement.TryGetProperty("error", out var error) && error.ValueKind is not JsonValueKind.Null)
+                throw new LlmException($"{Endpoint.Name}: {Trim(error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) ? m.ToString() : error.ToString(), 300)}");
             if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0) return null;
             var choice = choices[0];
             if (choice.TryGetProperty("delta", out var delta) && delta.TryGetProperty("content", out var content)

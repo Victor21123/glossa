@@ -22,7 +22,6 @@ public partial class AiSection : UserControl
         ("Anthropic", LlmProviderKind.Anthropic, "https://api.anthropic.com", AnthropicLlmClient.SuggestedModels[0], StructuredOutputMode.JsonSchema),
         ("OpenAI", LlmProviderKind.OpenAiCompatible, "https://api.openai.com/v1", "", StructuredOutputMode.JsonSchema),
         ("OpenRouter", LlmProviderKind.OpenAiCompatible, "https://openrouter.ai/api/v1", "", StructuredOutputMode.JsonSchema),
-        ("DeepSeek", LlmProviderKind.OpenAiCompatible, "https://api.deepseek.com/v1", "deepseek-chat", StructuredOutputMode.JsonObject),
         ("Gemini", LlmProviderKind.OpenAiCompatible, "https://generativelanguage.googleapis.com/v1beta/openai", "", StructuredOutputMode.JsonSchema),
         ("LM Studio", LlmProviderKind.OpenAiCompatible, "http://127.0.0.1:1234/v1", "", StructuredOutputMode.JsonSchema),
         ("Ollama", LlmProviderKind.OpenAiCompatible, "http://127.0.0.1:11434/v1", "", StructuredOutputMode.JsonSchema),
@@ -41,7 +40,7 @@ public partial class AiSection : UserControl
         DataContext = model;
         _tiles = ProfileTile.For(services);
         Profiles.ItemsSource = _tiles;
-        foreach (var e in services.Settings.CustomEndpoints) _endpoints.Add(new EndpointEditor(e, services, model));
+        foreach (var e in services.Settings.CustomEndpoints.Where(e => e != DeepSeekEndpoint)) _endpoints.Add(new EndpointEditor(e, services, model));
         EndpointList.ItemsSource = _endpoints;
         _endpoints.CollectionChanged += (_, _) => ShowEndpointState();
         ShowEndpointState();
@@ -55,6 +54,7 @@ public partial class AiSection : UserControl
         ShowState();
         ShowRuntime();
         ShowEyes();
+        ShowDeepSeek();
 
         _status.Tick += (_, _) =>
         {
@@ -76,6 +76,7 @@ public partial class AiSection : UserControl
             foreach (var t in _tiles) t.Refresh();
             ShowRuntime();
             ShowEyes();
+            ShowDeepSeek();
         };
         Unloaded += (_, _) =>
         {
@@ -96,6 +97,143 @@ public partial class AiSection : UserControl
         if (e.PropertyName is nameof(SettingsViewModel.Runtime) or nameof(SettingsViewModel.LlamaServerPath)) ShowRuntime();
         if (e.PropertyName is nameof(SettingsViewModel.EyesDevice) or nameof(SettingsViewModel.AiProfile) or nameof(SettingsViewModel.ModelsFolder))
             ShowEyes();
+        if (e.PropertyName is nameof(SettingsViewModel.DictionaryEngine) or nameof(SettingsViewModel.TranslatorEngine)) ShowDeepSeek();
+    }
+
+    // ---- DeepSeek ----
+
+    /// <summary>The endpoint behind the DeepSeek row (the first one at their address), or null before a key was entered.</summary>
+    private CustomEndpoint? DeepSeekEndpoint => _services.Settings.CustomEndpoints.FirstOrDefault(e => e.IsDeepSeek);
+
+    private bool _showingDeepSeek;
+
+    /// <summary>Without a key: the field. With one: who translates, and the field only replaces the key.</summary>
+    private void ShowDeepSeek()
+    {
+        var s = _services.Settings;
+        var ready = DeepSeekEndpoint is { } e && _services.Keys.Has(e.Name);
+        _showingDeepSeek = true;
+        DeepSeekEngine.SelectedValue = !ready ? null
+            : s.CardEndpoint() is { IsDeepSeek: true } && s.LineEndpoint() is { IsDeepSeek: true } ? "deepseek"
+            : s.CardEndpoint() is null && s.LineEndpoint() is null ? "local" : null; // mixed: chosen under «Кто работает»
+        _showingDeepSeek = false;
+        DeepSeekChoice.Visibility = DeepSeekForget.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+        DeepSeekKeyCaption.Text = ready ? "НОВЫЙ КЛЮЧ, ЕСЛИ НУЖНО ЗАМЕНИТЬ" : "КЛЮЧ API";
+        DeepSeekConnect.Content = ready ? "Заменить" : "Подключить";
+        DeepSeekConnect.Style = (Style)FindResource(ready ? typeof(Button) : "PrimaryButton");
+    }
+
+    private void DeepSeekSays(string? ok, string? warn)
+    {
+        DeepSeekOk.Content = ok;
+        DeepSeekOk.Visibility = ok is null ? Visibility.Collapsed : Visibility.Visible;
+        DeepSeekWarn.Content = warn;
+        DeepSeekWarn.Visibility = warn is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// The key is tried on one line before it is kept: a wrong one never replaces a working one. The first good key also
+    /// hands the card and the lines to DeepSeek - that is what it was entered for.
+    /// </summary>
+    private async void OnDeepSeekConnect(object sender, RoutedEventArgs e)
+    {
+        var key = DeepSeekKey.Password.Trim();
+        if (key.Length == 0)
+        {
+            DeepSeekSays(null, "Вставь ключ в поле слева.");
+            return;
+        }
+        if (key.Any(c => c is <= ' ' or > '~'))
+        {
+            DeepSeekSays(null, "В ключе лишние знаки: скопируй его целиком, он начинается с sk-.");
+            return;
+        }
+        DeepSeekConnect.IsEnabled = false;
+        DeepSeekSays(null, null);
+        var label = DeepSeekConnect.Content;
+        DeepSeekConnect.Content = "Проверяю...";
+        try
+        {
+            var endpoint = DeepSeekEndpoint;
+            var trial = new LlmEndpoint(DeepSeek.Name, LlmProviderKind.OpenAiCompatible, endpoint?.BaseUrl ?? DeepSeek.BaseUrl,
+                endpoint?.Model ?? DeepSeek.Flash, key, StructuredOutputMode.JsonObject);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var sw = Stopwatch.StartNew();
+            var reply = await new OpenAiCompatibleClient(_services.RemoteHttp, trial).CompleteAsync(new LlmRequest(
+                [new LlmMessage("user", "Translate into Russian, reply with the translation only: You should reconsider your position, mortal.")],
+                MaxTokens: 80), limit.Token);
+            if (reply.Trim().Length == 0) throw new LlmException("DeepSeek: пустой ответ, повтори");
+            var seconds = sw.Elapsed.TotalSeconds;
+
+            var first = endpoint is null || !_services.Keys.Has(endpoint.Name);
+            if (endpoint is null)
+            {
+                var name = DeepSeek.Name;
+                for (var n = 2; _services.Settings.CustomEndpoints.Any(x => x.Name == name); n++) name = $"{DeepSeek.Name} {n}";
+                endpoint = new CustomEndpoint
+                {
+                    Name = name, BaseUrl = DeepSeek.BaseUrl, Model = DeepSeek.Flash, Structured = StructuredOutputMode.JsonObject,
+                };
+                _services.Settings.CustomEndpoints.Add(endpoint);
+            }
+            _services.Keys.Set(endpoint.Name, key);
+            DeepSeekKey.Password = "";
+            if (first) _model.UseEngine(endpoint.Name);
+            _services.Ai.Reset(); // clients made with the old key must not be reused
+            _model.Flush();
+            DeepSeekSays(string.Format(Russian, "Работает: \"{0}\" за {1:0.0} с.", reply.Trim(), seconds), null);
+        }
+        catch (Exception ex)
+        {
+            DeepSeekSays(null, ex is LlmException { Status: 401 }
+                ? "DeepSeek не принял ключ, он не сохранён. Скопируй его целиком, он начинается с sk-."
+                : (ex is LlmException ? ex.Message : "Не получилось: " + ex.Message).TrimEnd('.') + ". Ключ не сохранён.");
+            _services.Log.Warn($"DeepSeek key check: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            DeepSeekConnect.IsEnabled = true;
+            DeepSeekConnect.Content = label;
+            ShowDeepSeek();
+            ShowState();
+        }
+    }
+
+    private void OnDeepSeekKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && DeepSeekConnect.IsEnabled) OnDeepSeekConnect(sender, e);
+    }
+
+    private void OnDeepSeekEngine(object sender, SelectionChangedEventArgs e)
+    {
+        if (_showingDeepSeek || DeepSeekEndpoint is not { } endpoint) return;
+        if (DeepSeekEngine.SelectedValue is not string choice) return;
+        _model.UseEngine(choice == "deepseek" ? endpoint.Name : "local");
+        DeepSeekSays(null, null);
+        ShowState();
+    }
+
+    private void OnDeepSeekSite(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo(DeepSeek.KeysPage) { UseShellExecute = true });
+
+    private void OnDeepSeekForget(object sender, RoutedEventArgs e)
+    {
+        if (DeepSeekEndpoint is not { } endpoint) return;
+        _services.Keys.Set(endpoint.Name, null);
+        _services.Settings.CustomEndpoints.Remove(endpoint);
+        _model.EndpointsChanged(); // engines that pointed at it go back to the local model
+        _services.Ai.Reset();
+        DeepSeekSays(null, null);
+        ShowDeepSeek();
+        ShowState();
+    }
+
+    /// <summary>For the snapshots (--render-main): the row as after a good or a refused key.</summary>
+    internal void PreviewDeepSeek(string? ok, string? warn)
+    {
+        ShowDeepSeek();
+        DeepSeekSays(ok, warn);
+        ShowState();
     }
 
     /// <summary>
@@ -118,7 +256,8 @@ public partial class AiSection : UserControl
                 "cpu" => _services.Eyes!.ForcedToProcessor ? "сейчас на процессоре (на видеокарте не поместились)" : "сейчас на процессоре",
                 _ => "загрузятся при первом трудном тексте",
             };
-            ok = s.Eyes.Device == "off" ? "скачаны, выключены"
+            ok = s.ReadsInCloud() ? "скачаны; сейчас такой текст читает DeepSeek"
+                : s.Eyes.Device == "off" ? "скачаны, выключены"
                 : ModelCatalog.For(ai.Profile)?.ReadsStylized == true ? "скачаны; Gemma 4 26B читает такой текст сама, глаза не нужны"
                 : "скачаны, " + where;
         }
@@ -265,24 +404,31 @@ public partial class AiSection : UserControl
         var title = ProfileTile.Title(s.LocalAi.Profile);
         var profile = char.ToUpperInvariant(title[0]) + title[1..];
         StateText.Text = s.LocalAi.Mode == "off" && s.DictionaryEngine == "local" ? "ИИ выключен - только справочники"
-            : s.DictionaryEngine != "local" ? $"Карточку делает \"{s.DictionaryEngine}\""
+            : s.DictionaryEngine != "local" ? $"Переводит {s.DictionaryEngine}"
             : current?.Dictionary is not null ? $"{profile} загружена"
             : !s.LocalAi.HasModel(s.LocalAi.Profile) ? $"{profile} {ProfileTile.Absent(s.LocalAi.Profile)}"
             : !s.LocalAi.HasRuntime() ? "Движок llama.cpp не скачан"
             : $"{profile} выгружена";
         var (free, total) = AiRouter.Vram();
         VramText.Text = free >= 0 ? string.Format(Russian, "{0:0.0} из {1:0} ГБ", free / 1024.0, total / 1024.0) : "нет данных";
+        if (!_tested)
+            TestNote.Text = s.CardEndpoint() is null ? "Загрузит модель и переведёт пробную реплику, покажет время."
+                : "Переведёт пробную реплику, покажет время.";
         LastText.Text = _services.RecentLookups.FirstOrDefault(r => r.AiSeconds is not null) is { } last
             ? string.Format(Russian, "ИИ {0:0.0} с", last.AiSeconds)
             : "поисков не было";
     }
 
+    /// <summary>The note under the button tells a result, not what the button does.</summary>
+    private bool _tested;
+
     /// <summary>Loads the model the lookups use (or reaches the chosen API) and translates one line, timing it.</summary>
     private async void OnTestModel(object sender, RoutedEventArgs e)
     {
         _model.Flush();
+        _tested = true;
         TestButton.IsEnabled = false;
-        TestNote.Text = _services.Ai.Current is null ? "Загружаю модель..." : "Перевожу пробную реплику...";
+        TestNote.Text = _services.Ai.MustLoad ? "Загружаю модель..." : "Перевожу пробную реплику...";
         var sw = Stopwatch.StartNew();
         try
         {
@@ -298,8 +444,9 @@ public partial class AiSection : UserControl
             var reply = await clients.Dictionary.CompleteAsync(new LlmRequest(
                 [new LlmMessage("user", "Translate into Russian, reply with the translation only: You should reconsider your position, mortal.")],
                 MaxTokens: 80), cts.Token);
-            TestNote.Text = string.Format(Russian, "\"{0}\" - {1:0.0} с, из них загрузка {2:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds,
-                loaded.TotalSeconds);
+            TestNote.Text = clients.Dictionary.Endpoint.IsLocal
+                ? string.Format(Russian, "\"{0}\" - {1:0.0} с, из них загрузка {2:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds, loaded.TotalSeconds)
+                : string.Format(Russian, "\"{0}\" - {1:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds);
         }
         catch (Exception ex)
         {
@@ -539,7 +686,8 @@ public sealed class EndpointEditor : ObservableObject
             var sw = Stopwatch.StartNew();
             var reply = await client.CompleteAsync(new LlmRequest(
                 [new LlmMessage("user", "Translate into Russian, reply with the translation only: Good morning")], MaxTokens: 50), cts.Token);
-            Status = string.Format(CultureInfo.GetCultureInfo("ru-RU"), "Работает: \"{0}\" за {1:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds);
+            Status = reply.Trim().Length == 0 ? "Ошибка: пришёл пустой ответ."
+                : string.Format(CultureInfo.GetCultureInfo("ru-RU"), "Работает: \"{0}\" за {1:0.0} с.", reply.Trim(), sw.Elapsed.TotalSeconds);
         }
         catch (Exception ex)
         {

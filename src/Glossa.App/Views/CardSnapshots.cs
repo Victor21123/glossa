@@ -392,6 +392,31 @@ internal static class CardSnapshots
                 ai.ScrollToEyes();
                 SaveWindow(window, Path.Combine(folder, $"settings-{themeName}-ai-eyes.png"));
             }
+            // DeepSeek: a refused key, then a good one - with it the home page and the title bar name DeepSeek.
+            {
+                var cloud = new MainWindow(services);
+                cloud.ShowTab(MainTab.Settings);
+                cloud.SettingsPage.Show("ai");
+                var section = (Settings.AiSection)cloud.SettingsPage.Section("ai")!;
+                section.PreviewDeepSeek(null, "DeepSeek не принял ключ, он не сохранён. Скопируй его целиком, он начинается с sk-.");
+                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-deepseek-refused.png"));
+                settings.CustomEndpoints.Add(new CustomEndpoint
+                {
+                    Name = Glossa.Core.Llm.DeepSeek.Name, BaseUrl = Glossa.Core.Llm.DeepSeek.BaseUrl, Model = Glossa.Core.Llm.DeepSeek.Flash,
+                    Structured = Glossa.Core.Llm.StructuredOutputMode.JsonObject,
+                });
+                keys.Set(Glossa.Core.Llm.DeepSeek.Name, "snapshot, not a key");
+                settings.DictionaryEngine = settings.TranslatorEngine = Glossa.Core.Llm.DeepSeek.Name;
+                section.PreviewDeepSeek("Работает: \"пример ответа\" за 0,0 с.", null);
+                SaveWindow(cloud, Path.Combine(folder, $"settings-{themeName}-ai-deepseek.png"));
+                cloud.ShowTab(MainTab.Home);
+                cloud.HomePage.RefreshAi();
+                SaveWindow(cloud, Path.Combine(folder, $"home-{themeName}-deepseek.png"));
+                cloud.Close();
+                keys.Set(Glossa.Core.Llm.DeepSeek.Name, null);
+                settings.CustomEndpoints.Clear();
+                settings.DictionaryEngine = settings.TranslatorEngine = "local";
+            }
             // Учёба with «Дополнительно» open, scrolled to it.
             window.SettingsPage.Show("study");
             if (window.SettingsPage.Section("study") is Settings.StudySection study)

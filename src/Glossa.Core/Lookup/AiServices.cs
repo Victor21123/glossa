@@ -58,7 +58,11 @@ public sealed class CardService
                 if (next != last) { last = next; yield return next; }
             }
 
-            var final = Clean(Merge(req, PartialJson.Read(buffer.ToString()), partial: false), req);
+            var read = PartialJson.Read(buffer.ToString());
+            var final = Clean(Merge(req, read, partial: false), req);
+            // A blank or cut-off answer (DeepSeek's json mode gives one now and then) is no card: it would be kept as one.
+            if (final.Error is null && !read.Strings.TryGetValue(Keys.For(req).Translation, out _))
+                final = final with { Error = "Модель прислала пустой ответ - попробуй ещё раз." };
             if (final.Error is null || attempt == MaxAttempts)
             {
                 yield return final;

@@ -416,6 +416,9 @@ public sealed class LookupSessions
         else await _controller.TranslateLineAsync(still, x, y, s.Context with { Trigger = s.Context.Trigger + ", щелчок" }, sw);
     }
 
+    /// <summary>«Весь экран» through a cloud API: paragraphs translated at the same time.</summary>
+    private const int CloudParagraphs = 6;
+
     /// <summary>
     /// Перевод экрана: a still of the monitor, recognized once; every paragraph worth it gets a plate with its translation,
     /// the one under the cursor first, then the dialogue, then the rest from the top. Esc or the same keys go back.
@@ -444,18 +447,36 @@ public sealed class LookupSessions
                 return;
             }
             var done = 0;
-            foreach (var block in order)
+            // The local model answers one request at a time; a cloud one takes several, so the screen fills at once.
+            using var slots = new SemaphoreSlim(s.LineEndpoint() is { } cloud && !cloud.IsLocal ? CloudParagraphs : 1);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(session.Stop.Token);
+            async Task TranslateBlockAsync(TextBlock block)
             {
-                var show = _frame.AddTranslation(block, all.Where(b => b != block).Select(b => b.Box));
-                _frame.SetHint($"Перевожу {done + 1} из {order.Count}...");
-                var lang = Lang(block);
-                var (text, _) = await _controller.TranslateTextAsync(block.Text, lang, Languages.TargetFor(lang, s.NativeLanguage),
-                    context.Choices?.Ai, show, session.Stop.Token);
-                show(text);
-                _controller.KeepQuote(still, block.Box, block.Text, text, lang, context, QuoteSource.Screen);
-                _controller.CountActivity(DayAction.Screen, context);
-                done++;
+                await slots.WaitAsync(stop.Token);
+                try
+                {
+                    stop.Token.ThrowIfCancellationRequested();
+                    var show = _frame.AddTranslation(block, all.Where(b => b != block).Select(b => b.Box));
+                    _frame.SetHint($"Перевожу {done + 1} из {order.Count}...");
+                    var lang = Lang(block);
+                    var (text, _) = await _controller.TranslateTextAsync(block.Text, lang, Languages.TargetFor(lang, s.NativeLanguage),
+                        context.Choices?.Ai, show, stop.Token);
+                    show(text);
+                    _controller.KeepQuote(still, block.Box, block.Text, text, lang, context, QuoteSource.Screen);
+                    _controller.CountActivity(DayAction.Screen, context);
+                    done++;
+                }
+                catch (Exception)
+                {
+                    stop.Cancel(); // no key, no money, no network: the other paragraphs would only say the same
+                    throw;
+                }
+                finally
+                {
+                    slots.Release();
+                }
             }
+            await Task.WhenAll(order.Select(TranslateBlockAsync).ToList());
             _frame.SetHint($"Переведено: {done}, щелчок по переводу - оригинал, Esc - вернуться в игру");
         }
         catch (OperationCanceledException)

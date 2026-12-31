@@ -56,6 +56,9 @@ public sealed class AiRouter : IDisposable
 
     public AiClients? Current => _current;
 
+    /// <summary>The next request first waits for a local model to load; an API of the user's answers at once.</summary>
+    public bool MustLoad => _current is null && _settings().CardEndpoint() is null;
+
     /// <summary>True while the program of the last lookup (usually a game) is in front: the model leaves memory sooner.</summary>
     public Func<bool>? InGame { get; set; }
 
@@ -273,10 +276,13 @@ public sealed class AiRouter : IDisposable
             seeing = vision is not null;
         }
         var tr = trCustom ?? dict;
-        var desc = $"{local.Profile}{(lowVram ? " (минимум видеопамяти)" : "")}{(seeing ? " со зрением" : "")}, словарь: {dict?.Endpoint.Name ?? "нет"}, перевод: {tr?.Endpoint.Name ?? "нет"}";
-        // A local model translates the context line with its translator prompt as a separate request.
-        var separate = tr is not null && (!ReferenceEquals(tr, dict) || dict!.Endpoint.Kind == LlmProviderKind.LlamaServer);
-        return new AiClients(dict, tr, desc, separate, seeing ? dict : null);
+        var seesInCloud = dictCustom is not null && s.ReadsInCloud();
+        var desc = $"{(dictCustom is null ? local.Profile : "API")}{(lowVram && dictCustom is null ? " (минимум видеопамяти)" : "")}{(seeing || seesInCloud ? " со зрением" : "")}, словарь: {dict?.Endpoint.Name ?? "нет"}, перевод: {tr?.Endpoint.Name ?? "нет"}";
+        // A local model translates the context line with its translator prompt as a separate request. DeepSeek too: that
+        // prompt keeps the tone better than the card's JSON field, and the cloud answers both at the same time.
+        var separate = tr is not null && (!ReferenceEquals(tr, dict)
+            || dict!.Endpoint.Kind == LlmProviderKind.LlamaServer || dict.Endpoint.IsDeepSeek);
+        return new AiClients(dict, tr, desc, separate, seeing || seesInCloud ? dict : null);
     }
 
     private ILlmClient? Custom(AppSettings s, string engine)

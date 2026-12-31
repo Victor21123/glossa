@@ -559,7 +559,7 @@ public partial class HomePage : UserControl
         var loaded = services.Ai.Current?.Dictionary is not null;
         var modelComing = Setup.DownloadStatus.Of(services, ai.Profile);
         var engineComing = Setup.DownloadStatus.Of(services, Ai.ModelDownloads.Runtime);
-        AiState.Text = s.DictionaryEngine != "local" ? $"Карточку делает \"{s.DictionaryEngine}\""
+        AiState.Text = s.DictionaryEngine != "local" ? $"Переводит {s.DictionaryEngine}"
             : ai.Mode == "off" ? "Выключен - только справочники"
             : loaded ? "Загружена и готова"
             : !ai.HasModel(ai.Profile) ? $"Модель {modelComing ?? Settings.ProfileTile.Absent(ai.Profile)}"
@@ -583,8 +583,9 @@ public partial class HomePage : UserControl
         AiLoad.Visibility = Shown(missing is null && s.DictionaryEngine == "local" && ai.Mode != "off");
         AiLoad.IsEnabled = !router.Loading && !router.UnloadPending;
         AiLoad.Content = router.Loading ? "Загружается..." : loaded ? "Выгрузить" : "Загрузить в фон";
-        AiDot.SetResourceReference(Shape.FillProperty, loaded ? "Good" : "Surface");
-        AiDot.SetResourceReference(Shape.StrokeProperty, loaded ? "Good" : "Muted");
+        var api = s.CardEndpoint();
+        AiDot.SetResourceReference(Shape.FillProperty, loaded || api is not null ? "Good" : "Surface");
+        AiDot.SetResourceReference(Shape.StrokeProperty, loaded || api is not null ? "Good" : "Muted");
 
         var title = Settings.ProfileTile.Title(ai.Profile);
         AiModel.Text = ai.Profile == "custom" && ai.CustomModel.Length > 0 ? System.IO.Path.GetFileName(ai.CustomModel)
@@ -594,6 +595,14 @@ public partial class HomePage : UserControl
         var runtime = RuntimeCatalog.For(model.Runtime);
         AiEngine.Text = ai.LlamaServerPath.Length > 0 ? "свой llama-server"
             : $"llama.cpp {runtime?.Release}, {(runtime?.Id == "vulkan" ? "Vulkan" : "CUDA")}{(ai.HasRuntime() ? "" : ", не скачан")}";
+        if (api is not null)
+        {
+            // The local model's name, mode and engine would say what does not work now.
+            AiModel.Text = api.Model;
+            AiModel.ToolTip = api.BaseUrl;
+            AiMode.Text = api.IsLocal ? "Свой сервер" : "Через интернет";
+            AiEngine.Text = "не нужен";
+        }
         var free = AiRouter.FreeVramMb();
         AiVram.Text = free >= 0 ? string.Format(Russian, "свободно {0:0.0} ГБ", free / 1024.0) : "нет данных";
     }
@@ -726,7 +735,7 @@ public partial class HomePage : UserControl
                         : $"{date}: {(points >= goal ? "полный день" : $"{points} из {goal}")} ({What(a!)})"));
                 }
             }
-        HeatNote.Text = $"самый тёмный - полный день, {goal} {Plural(goal, "действие", "действия", "действий")}; обведён - пропуск, который закрыла заморозка";
+        HeatNote.Text = $"крайний справа - полный день, {goal} {Plural(goal, "действие", "действия", "действий")}; обведён - пропуск, который закрыла заморозка";
     }
 
     /// <summary>Paler below a full day: a third, two thirds, nearly there; full days are the darkest.</summary>
