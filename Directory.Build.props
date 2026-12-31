@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- The one place for the version: assemblies, the About line, the update check and tools/release.ps1 all read it. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
