@@ -510,6 +510,17 @@ internal static class CardSnapshots
             noPictures.Close();
             settings.MeaningPictures = true;
 
+            // Notifications off: the tick in «Приложение», the reminders' row greyed with the reason.
+            settings.Notifications = false;
+            var quiet = new MainWindow(services);
+            quiet.ShowTab(MainTab.Settings);
+            quiet.SettingsPage.Show("app");
+            SaveWindow(quiet, Path.Combine(folder, $"settings-{themeName}-app-quiet.png"));
+            quiet.SettingsPage.Show("study");
+            SaveWindow(quiet, Path.Combine(folder, $"settings-{themeName}-study-quiet.png"));
+            quiet.Close();
+            settings.Notifications = true;
+
             // Карточка слова with «Свой» chosen: its rows open, own accent and tint on.
             settings.Popup = new PopupSettings
             {

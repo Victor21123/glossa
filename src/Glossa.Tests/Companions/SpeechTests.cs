@@ -113,6 +113,9 @@ public sealed class SpeechTests : IDisposable
         Assert.Equal(SpeechEvents.StreakRisk, CompanionSpeech.OnOpen(evening, todayPoints: 0, streakDays: 5, cardsDue: 8, translate: false));
         Assert.Equal(SpeechEvents.StudyDue, CompanionSpeech.OnOpen(morning, todayPoints: 0, streakDays: 5, cardsDue: 8, translate: false));
         Assert.Equal(SpeechEvents.Greet, CompanionSpeech.OnOpen(morning, 0, 5, cardsDue: 8, translate: true));
+        // Notifications off: neither the cards nor the series are brought up.
+        Assert.Equal(SpeechEvents.Greet, CompanionSpeech.OnOpen(morning, 0, 5, cardsDue: 8, translate: false, remind: false));
+        Assert.Equal(SpeechEvents.Greet, CompanionSpeech.OnOpen(evening, 0, 5, cardsDue: 8, translate: false, remind: false));
         Assert.Equal(SpeechEvents.Greet, CompanionSpeech.OnOpen(evening, todayPoints: 2, streakDays: 5, cardsDue: 0, translate: false));
     }
 

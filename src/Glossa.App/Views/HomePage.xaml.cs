@@ -294,7 +294,7 @@ public partial class HomePage : UserControl
         if (!IsVisible || _shown is null || DateTime.UtcNow - _greetedUtc < TimeSpan.FromMinutes(10)) return;
         _greetedUtc = DateTime.UtcNow;
         Speak(CompanionSpeech.OnOpen(DateTime.Now, _todayPoints, _streakDays, CardsToday() ?? 0,
-            _services?.Settings.Purpose == "translate"));
+            _services?.Settings.Purpose == "translate", _services?.Settings.Notifications != false));
     }
     private string? _missingLogged;
     private int? _cardsLeft;

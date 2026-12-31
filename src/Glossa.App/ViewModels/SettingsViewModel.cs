@@ -521,6 +521,11 @@ public sealed class SettingsViewModel : ObservableObject
 
     public bool CloseToTray { get => S.CloseToTray; set => Set(() => S.CloseToTray = value); }
 
+    /// <summary>Messages beside the clock; off, the study reminders have nothing to show, and their row says so.</summary>
+    public bool Notifications { get => S.Notifications; set => Set(() => S.Notifications = value, also: nameof(RemindersHint)); }
+
+    public string? RemindersHint => S.Notifications ? null : "уведомления выключены в \"Приложении\"";
+
     /// <summary>Statistics on «Главная».</summary>
     public bool HomeStats { get => S.HomeStats; set => Set(() => S.HomeStats = value); }
     public static IReadOnlyList<int> DayGoals { get; } = [5, 10, 20, 30, 50];

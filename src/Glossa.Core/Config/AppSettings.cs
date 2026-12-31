@@ -138,6 +138,13 @@ public sealed class AppSettings
     /// <summary>The window's close button hides Glossa to the tray (true) or quits it.</summary>
     public bool CloseToTray { get; set; } = true;
 
+    /// <summary>
+    /// Messages beside the clock and the companion's reminders of cards and of the series (the user, 2026-12-31: with Glossa
+    /// only for translating they are noise). Off, only a failure still speaks: a key taken by another program, a model
+    /// that did not load, a translation that could not start.
+    /// </summary>
+    public bool Notifications { get; set; } = true;
+
     /// <summary>«Главная» shows the statistics (days in a row, lookups by day, languages, games).</summary>
     public bool HomeStats { get; set; } = true;
 

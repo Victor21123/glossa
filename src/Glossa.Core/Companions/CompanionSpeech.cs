@@ -71,10 +71,11 @@ public static class CompanionSpeech
 
     /// <summary>
     /// What to say as the home page opens: the series about to break in the evening, else cards due (not in "Только
-    /// перевод", which has no study), else a greeting.
+    /// перевод", which has no study), else a greeting. With notifications off (<paramref name="remind"/>) it only greets.
     /// </summary>
-    public static string OnOpen(DateTime localNow, int todayPoints, int streakDays, int cardsDue, bool translate)
+    public static string OnOpen(DateTime localNow, int todayPoints, int streakDays, int cardsDue, bool translate, bool remind = true)
     {
+        if (!remind) return SpeechEvents.Greet;
         if (localNow.Hour >= EveningHour && todayPoints == 0 && streakDays > 0)
             return SpeechEvents.StreakRisk;
         return !translate && cardsDue > 0 ? SpeechEvents.StudyDue : SpeechEvents.Greet;

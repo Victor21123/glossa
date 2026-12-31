@@ -29,4 +29,23 @@ public class SettingsStoreTests
         Assert.Equal("Alt+Q", store.Load().Hotkey);
         Assert.False(File.Exists(store.Path + ".tmp"));
     }
+
+    [Fact]
+    public void Notifications_are_on_until_the_user_turns_them_off()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "glossa-notices-" + Guid.NewGuid().ToString("N"), "settings.json");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, """{"Hotkey": "Alt+W"}"""); // a file from before the setting
+            var store = new SettingsStore(path);
+            var loaded = store.Load();
+            Assert.True(loaded.Notifications);
+
+            loaded.Notifications = false;
+            store.Save(loaded);
+            Assert.False(store.Load().Notifications);
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(path)!, recursive: true); }
+    }
 }

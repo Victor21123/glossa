@@ -30,6 +30,10 @@
                     <CheckBox Content="Запускать вместе с Windows" IsChecked="{Binding StartWithWindows}" />
                 </HeaderedContentControl>
 
+                <HeaderedContentControl Header="Уведомления" Style="{StaticResource SettingRow}">
+                    <CheckBox Content="Показывать уведомления" IsChecked="{Binding Notifications}" HorizontalAlignment="Left" />
+                </HeaderedContentControl>
+
                 <!-- The first-run wizard again (P5): for one who skipped it, or to see it on a set-up PC. -->
                 <HeaderedContentControl Header="Первая настройка" Style="{StaticResource SettingRow}">
                     <Button Content="Пройти заново" HorizontalAlignment="Left" Click="OnOpenSetup" />

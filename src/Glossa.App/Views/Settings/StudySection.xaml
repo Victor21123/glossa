@@ -155,7 +155,7 @@
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="Напоминания" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Напоминания" Tag="{Binding RemindersHint}" IsEnabled="{Binding Notifications}" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StudyReminders}" VerticalAlignment="Center" />

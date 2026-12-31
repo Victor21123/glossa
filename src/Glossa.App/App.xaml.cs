@@ -641,6 +641,12 @@ public partial class App : Application
             return;
         }
         if (_tray is null) return;
+        // «Показывать уведомления» off: only what went wrong is said, or Alt+Q would fail without a word.
+        if (!_settings.Notifications && icon != WinForms.ToolTipIcon.Warning)
+        {
+            _log?.Info($"notice off: {text}");
+            return;
+        }
         if (Program.Copy.Length > 0)
         {
             _log?.Info($"notice: {text}");
@@ -692,13 +698,13 @@ public partial class App : Application
 
     /// <summary>
     /// The evening reminders (Настройки → Учёба): a tray notice near 18:00 and 20:00 on a day with nothing studied and
-    /// cards waiting; a click on it opens «Учёба». Not in «Только перевод», where there is no study.
+    /// cards waiting; a click on it opens «Учёба». Not in «Только перевод», where there is no study, nor with notifications off.
     /// </summary>
     private void CheckReminders()
     {
         try
         {
-            if (_tray is null || _library is null || _settings.Purpose == "translate") return;
+            if (_tray is null || _library is null || !_settings.Notifications || _settings.Purpose == "translate") return;
             var times = _settings.Study.ReminderSchedule();
             var local = DateTime.Now;
             // Outside every reminder's window nothing is read from the library.
