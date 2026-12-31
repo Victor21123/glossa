@@ -147,11 +147,81 @@ public sealed class DeepSeekTests
         Assert.Equal("передумать", card.Translation);
         var body = JsonNode.Parse(service.Bodies[0])!;
         Assert.Equal("json_object", body["response_format"]!["type"]!.ToString());
-        var prompt = body["messages"]!.AsArray()[^1]!["content"]!.ToString();
+        var prompt = body["messages"]![0]!["content"]!.ToString();
         Assert.Contains("json", prompt); // their json mode refuses a request without the word
         foreach (var key in CardService.Schema(Card())["properties"]!.AsObject().Select(p => p.Key)) Assert.Contains($"\"{key}\"", prompt);
-        Assert.Contains("neutral|informal", prompt);
+        Assert.Contains("sexual|vulgar|rude|slang|informal|neutral", prompt);
         Assert.True(prompt.IndexOf("translation_ru", StringComparison.Ordinal) < prompt.IndexOf("synonyms", StringComparison.Ordinal));
+    }
+
+    private static CardRequest Asked(string word, string text, string language, WordCard? seed = null, string? senses = null, NameNote? names = null) =>
+        new(new WordHit(word, default, text, text, text.IndexOf(word, StringComparison.Ordinal), Script.Latin), language, "ru", "Hades II",
+            seed ?? new WordCard { Word = word, Language = language }, senses, WithContextTranslation: false, Names: names);
+
+    /// <summary>What was seen before costs 1/50, so nothing about the word itself may stand before the rules.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ja")]
+    [InlineData("zh")]
+    public void The_beginning_of_a_card_request_is_the_same_for_every_word(string language)
+    {
+        var none = new NameNote(false, null);
+        var known = new WordCard { Word = "合体", Language = language, DictionaryForm = "合体", Reading = "がったい", Level = "N1" };
+        var first = CardService.CachedMessages(Asked("行", "行！行！", language, names: none));
+        var second = CardService.CachedMessages(Asked("合体", "スライムが合体していく", language, known, names: none));
+
+        Assert.Equal(first[0], second[0]);
+        Assert.DoesNotContain("合体", second[0].Content);
+        Assert.EndsWith("do not write them: dictionary_form, level, reading\n", second[1].Content);
+        Assert.Contains("only the one in [[ ]].", first[1].Content);
+
+        // The rules only some words need stand after everything the others share.
+        var hinted = CardService.CachedMessages(Asked("行", "行！", language, senses: "ok", names: new NameNote(true, "手島 = Тешима")));
+        Assert.StartsWith(first[0].Content, hinted[0].Content);
+        Assert.Contains("DICTIONARY SENSES are", hinted[0].Content);
+        Assert.Contains("NAMES are names in the text", hinted[0].Content);
+    }
+
+    /// <summary>The rules sent alone are kept to their end by the service; a single lookup would not pay for that.</summary>
+    [Fact]
+    public async Task The_second_card_sends_the_rules_alone_and_only_once()
+    {
+        var answer = Stream("""{"translation_ru":"передумать"}""");
+        var service = new Service(answer, answer, Status(500), Status(500), answer);
+        var cards = new CardService();
+        for (var i = 0; i < 4; i++)
+        {
+            WordCard? last = null;
+            await foreach (var c in cards.StreamAsync(Client(service), Card(), CancellationToken.None)) last = c;
+            Assert.Null(last!.Error); // a failure of the extra request is nobody's error
+            if (i == 0) Assert.Single(service.Bodies);
+            if (i == 1) Assert.True(SpinWait.SpinUntil(() => service.Bodies.Count == 4, 5000));
+        }
+
+        Assert.Equal(6, service.Bodies.Count); // four cards, the rules and their one repeat after a failure
+        var rules = JsonNode.Parse(service.Bodies[2])!;
+        Assert.Equal(1, (int)rules["max_tokens"]!);
+        Assert.Equal(JsonNode.Parse(service.Bodies[0])!["messages"]![0]!["content"]!.ToString(), rules["messages"]![0]!["content"]!.ToString());
+        Assert.Equal("LANGUAGE: English", rules["messages"]![1]!["content"]!.ToString());
+
+        var other = new Service(answer);
+        for (var i = 0; i < 3; i++)
+            await foreach (var _ in cards.StreamAsync(Client(other, OpenAi), Card(), CancellationToken.None)) { }
+        Assert.Equal(3, other.Bodies.Count);
+    }
+
+    [Fact]
+    public async Task Only_DeepSeek_gets_the_rules_in_that_order()
+    {
+        var other = new LlmEndpoint("Other", LlmProviderKind.OpenAiCompatible, "https://example.com/v1", "m", "k", StructuredOutputMode.JsonObject);
+        foreach (var endpoint in new[] { other, OpenAi, other with { BaseUrl = CloudServices.OpenRouter.BaseUrl } })
+        {
+            var service = new Service(Stream("""{"translation_ru":"передумать"}"""));
+            await foreach (var _ in new CardService().StreamAsync(Client(service, endpoint), Card(), CancellationToken.None)) { }
+            var messages = JsonNode.Parse(service.Bodies[0])!["messages"]!;
+            Assert.Equal(CardService.SystemPrompt(Card()), messages[0]!["content"]!.ToString());
+            Assert.StartsWith(CardService.UserPrompt(Card()).TrimEnd(), messages[1]!["content"]!.ToString());
+        }
     }
 
     [Fact]

@@ -55,7 +55,11 @@ public sealed record LlmRequest(
     double? TopP = null,
     int? TopK = null,
     double? RepeatPenalty = null,
-    IReadOnlyList<string>? BannedTokens = null);
+    IReadOnlyList<string>? BannedTokens = null)
+{
+    /// <summary>The messages already show the shape of the answer, so the client does not write it after them.</summary>
+    public bool ShapeInMessages { get; init; }
+}
 
 public interface ILlmClient
 {
@@ -304,7 +308,7 @@ public sealed class OpenAiCompatibleClient(HttpClient http, LlmEndpoint endpoint
     /// </summary>
     private IEnumerable<LlmMessage> WithShape(LlmRequest r)
     {
-        if (r.JsonSchema is null || Endpoint.Structured == StructuredOutputMode.JsonSchema || r.Messages.Count == 0) return r.Messages;
+        if (r.JsonSchema is null || r.ShapeInMessages || Endpoint.Structured == StructuredOutputMode.JsonSchema || r.Messages.Count == 0) return r.Messages;
         var last = r.Messages[^1];
         return [.. r.Messages.Take(r.Messages.Count - 1), last with
         {
