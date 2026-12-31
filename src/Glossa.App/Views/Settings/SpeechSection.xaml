@@ -11,7 +11,6 @@
     <StackPanel>
         <StackPanel Margin="0,0,0,22">
             <TextBlock Text="Озвучка" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Произношение слов голосами Windows." Style="{StaticResource SectionDescription}" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -21,7 +20,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel VerticalAlignment="Top">
-                <HeaderedContentControl Header="Голоса" Tag="голоса Windows, без интернета" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Голоса" Style="{StaticResource SettingRowTop}">
                     <ItemsControl x:Name="VoiceList" ItemsSource="{Binding Voices}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -71,15 +70,11 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Произносить сразу" Tag="когда открывается карточка" Style="{StaticResource SettingRow}">
-                    <DockPanel>
-                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoPlayAudio}" VerticalAlignment="Center" />
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="иначе - клавиша P или кнопка в карточке" />
-                    </DockPanel>
+                <HeaderedContentControl Header="Произносить сразу" Style="{StaticResource SettingRow}">
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoPlayAudio}" HorizontalAlignment="Left" />
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Кэш звука" Tag="готовые записи слов; они же идут в Anki" Style="{StaticResource SettingRow}">
+                <HeaderedContentControl Header="Кэш звука" Style="{StaticResource SettingRow}">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl x:Name="CacheFolder" Style="{StaticResource PathBox}" MaxWidth="320" />
                         <TextBlock x:Name="CacheSize" FontSize="14" VerticalAlignment="Center" Margin="14,0,0,0" />

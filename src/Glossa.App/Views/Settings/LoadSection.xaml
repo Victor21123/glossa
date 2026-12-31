@@ -7,7 +7,6 @@
     <StackPanel>
         <StackPanel Margin="0,0,0,22">
             <TextBlock Text="Нагрузка на ПК" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Чтобы игра не проседала: приоритеты, видеопамять, память о готовых карточках." Style="{StaticResource SectionDescription}" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -17,14 +16,11 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel VerticalAlignment="Top">
-                <HeaderedContentControl Header="Приоритет Glossa" Tag="ИИ и распознавание" Style="{StaticResource SettingRow}">
-                    <StackPanel Orientation="Horizontal">
-                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Priority}">
-                            <ListBoxItem Content="Низкий" Tag="low" />
-                            <ListBoxItem Content="Обычный" Tag="normal" />
-                        </ListBox>
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" Text="игра получает процессор первой" />
-                    </StackPanel>
+                <HeaderedContentControl Header="Приоритет Glossa" Style="{StaticResource SettingRow}">
+                    <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Priority}">
+                        <ListBoxItem Content="Низкий" Tag="low" />
+                        <ListBoxItem Content="Обычный" Tag="normal" />
+                    </ListBox>
                 </HeaderedContentControl>
 
                 <HeaderedContentControl Header="Потоков распознавания" Style="{StaticResource SettingRow}">
@@ -38,7 +34,7 @@
                             <ComboBoxItem Content="8"><ComboBoxItem.Tag><sys:Int32>8</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                         </ComboBox>
                         <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="больше - быстрее распознавание, но сильнее нагрузка во время поиска" />
+                                   Text="больше - быстрее, но сильнее нагрузка" />
                     </StackPanel>
                 </HeaderedContentControl>
 
@@ -68,19 +64,15 @@
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="ИИ по кнопке" Style="{StaticResource SettingRowTop}">
-                    <StackPanel>
-                        <CheckBox Style="{StaticResource Switch}" Content="Сначала справочники, ИИ по Tab" IsChecked="{Binding AiOnDemand}" />
-                        <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                   Text="если в справочниках пусто, ИИ отвечает сразу" />
-                    </StackPanel>
+                <HeaderedContentControl Header="ИИ по кнопке" Style="{StaticResource SettingRow}">
+                    <CheckBox Style="{StaticResource Switch}" Content="Сначала справочники, ИИ по Tab" IsChecked="{Binding AiOnDemand}" HorizontalAlignment="Left" />
                 </HeaderedContentControl>
 
                 <HeaderedContentControl Header="Помнить готовые карточки" Style="{StaticResource SettingRow}">
                     <DockPanel>
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CacheCards}" VerticalAlignment="Center" />
                         <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="то же слово в той же реплике открывается сразу, без ИИ (до выхода из Glossa)" />
+                                   Text="до выхода из Glossa" />
                     </DockPanel>
                 </HeaderedContentControl>
 

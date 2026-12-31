@@ -88,16 +88,14 @@ public partial class AppSection : UserControl
             DiskBar.Children.Add(piece);
         }
         DiskBar.Clip = new RectangleGeometry(new Rect(0, 0, 4000, 14), 4, 4);
-        DiskNote.Text = $"Модели ИИ лежат в {_services.Settings.LocalAi.ModelsFolderResolved()}, программа - в {Location.Text}, " +
-                        $"остальное - в папке данных.";
     }
 
-    /// <summary>The line under «Новая версия»: the last answer of this run, else what the settings remember; «Обновить» only while an update waits.</summary>
+    /// <summary>The line under «Обновления»: the last answer of this run, else what the settings remember; «Обновить» only while an update waits.</summary>
     private void ShowUpdateState()
     {
         if (_services.Updates is not { } updates)
         {
-            UpdateCheckRow.Visibility = Visibility.Collapsed;
+            UpdateRow.Visibility = Visibility.Collapsed;
             return;
         }
         var pending = updates.Pending is not null;

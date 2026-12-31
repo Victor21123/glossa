@@ -10,7 +10,6 @@
         <Border x:Name="Recorder" Focusable="True" Width="1" Height="1" Margin="0,0,0,-1" HorizontalAlignment="Left" FocusVisualStyle="{x:Null}" />
         <StackPanel Margin="0,0,0,22">
             <TextBlock Text="Вызов и клавиши" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Как позвать Glossa из игры и чем управлять карточкой." Style="{StaticResource SectionDescription}" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -21,7 +20,7 @@
 
             <StackPanel VerticalAlignment="Top">
                 <!-- What the keys do: the word card, or only a translation (three ways, «Зона» by default). -->
-                <HeaderedContentControl Header="Режим" Tag="что делает сочетание" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Режим" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Purpose}" HorizontalAlignment="Left">
                             <ListBoxItem Content="Словарь и учёба" Tag="dictionary" />
@@ -31,7 +30,7 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Как переводить" Tag='в режиме "Только перевод"' Style="{StaticResource SettingRowTop}"
+                <HeaderedContentControl Header="Как переводить" Style="{StaticResource SettingRowTop}"
                                         Visibility="{Binding IsTranslatePurpose, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding TranslateMode}" HorizontalAlignment="Left">
@@ -45,7 +44,7 @@
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="Поиск слова" Tag="главное сочетание" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Поиск слова" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ContentControl x:Name="HotkeyCaps" Focusable="False" VerticalAlignment="Center" />
@@ -54,13 +53,10 @@
                                     Visibility="Collapsed" />
                         </StackPanel>
                         <ContentControl x:Name="HotkeyResult" Margin="0,10,0,0" Visibility="Collapsed" />
-                        <TextBlock x:Name="HotkeyNote" Style="{StaticResource Note}" Margin="0,10,0,0"
-                                   TextWrapping="Wrap"
-                                   Text="Одна клавиша, сочетание или боковая кнопка мыши; если игра проматывает реплики по Ctrl, возьми F8." />
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Открыть Glossa" Tag="окно словаря поверх всего" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Открыть Glossa" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ContentControl x:Name="WindowCaps" Focusable="False" VerticalAlignment="Center" />
@@ -73,19 +69,15 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Кнопка мыши" Tag="ищет слово под курсором" Style="{StaticResource SettingRow}">
-                    <StackPanel Orientation="Horizontal">
-                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding MouseButton}">
-                            <ListBoxItem Content="Нет" Tag="none" />
-                            <ListBoxItem Content="Кнопка 4" Tag="x1" />
-                            <ListBoxItem Content="Кнопка 5" Tag="x2" />
-                        </ListBox>
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="360"
-                                   Text='удобно, когда рука на мыши; кнопка 5 ("вперёд") в играх обычно свободна' />
-                    </StackPanel>
+                <HeaderedContentControl Header="Кнопка мыши" Style="{StaticResource SettingRow}">
+                    <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding MouseButton}">
+                        <ListBoxItem Content="Нет" Tag="none" />
+                        <ListBoxItem Content="Кнопка 4" Tag="x1" />
+                        <ListBoxItem Content="Кнопка 5" Tag="x2" />
+                    </ListBox>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Геймпад" Tag="сочетание кнопок" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Геймпад" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ContentControl x:Name="PadCaps" Focusable="False" VerticalAlignment="Center" />
@@ -95,13 +87,13 @@
                         </StackPanel>
                         <ContentControl x:Name="PadResult" Margin="0,10,0,0" Visibility="Collapsed" />
                         <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                   Text="Например, LB + RB: откроется стоп-кадр, слово выбирает крестовина, ищет A." />
+                                   Text="На стоп-кадре слово выбирает крестовина, ищет A." />
                     </StackPanel>
                 </HeaderedContentControl>
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="Во время поиска" Tag="что происходит с игрой" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Во время поиска" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding DuringLookup}"
                                  HorizontalAlignment="Left">
@@ -114,7 +106,7 @@
                         <DockPanel Margin="0,14,0,0">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MarkKnownWords}" VerticalAlignment="Top" Margin="0,1,0,0" />
                             <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" TextWrapping="Wrap"
-                                       Text='Отмечать на стоп-кадре слова из словаря; "Не могу запомнить" - янтарной рамкой.' />
+                                       Text="Отмечать на стоп-кадре слова из словаря." />
                         </DockPanel>
                         <DockPanel x:Name="OtherMonitorRow" Margin="0,14,0,0">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CardOnOtherMonitor}" VerticalAlignment="Top" Margin="0,1,0,0" />
@@ -124,12 +116,8 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Клавиши в карточке" Tag="пока карточка открыта" Style="{StaticResource SettingRowTop}">
-                    <StackPanel>
-                        <UniformGrid x:Name="CardKeys" Columns="2" Margin="0,-4,0,0" />
-                        <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                   Text='Пробел - только в режиме "Перевод по клику"; без карточки эти клавиши остаются игре.' />
-                    </StackPanel>
+                <HeaderedContentControl Header="Клавиши в карточке" Style="{StaticResource SettingRowTop}">
+                    <UniformGrid x:Name="CardKeys" Columns="2" Margin="0,-4,0,0" />
                 </HeaderedContentControl>
             </StackPanel>
 
@@ -137,7 +125,6 @@
                 <StackPanel>
                     <TextBlock Text="Проверка" Style="{StaticResource SectionCaption}" />
                     <TextBlock x:Name="CheckTitle" FontSize="17" FontWeight="SemiBold" Margin="0,10,0,4" TextWrapping="Wrap" />
-                    <TextBlock Style="{StaticResource Note}" FontSize="13.5" Text="Здесь видно, что услышала Glossa и чем закончился поиск." />
                     <StackPanel x:Name="Log" Margin="0,12,0,0" />
                     <TextBlock x:Name="LogEmpty" Style="{StaticResource Note}" Margin="0,4,0,0" Text="Поисков пока не было." />
                     <Border Height="1" Background="{DynamicResource Rule}" Margin="0,16" />

@@ -6,7 +6,6 @@
     <StackPanel>
         <StackPanel Margin="0,0,0,22">
             <TextBlock Text="Языки" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Что ты читаешь и на что переводить." Style="{StaticResource SectionDescription}" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -17,7 +16,7 @@
 
             <StackPanel>
                 <StackPanel>
-                    <HeaderedContentControl Header="Мой язык" Tag="сюда переводятся слова и реплики" Style="{StaticResource SettingRow}">
+                    <HeaderedContentControl Header="Мой язык" Style="{StaticResource SettingRow}">
                         <ComboBox Width="240" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding NativeLanguage}">
                             <ComboBoxItem Content="Русский" Tag="ru" />
                             <ComboBoxItem Content="Английский" Tag="en" />
@@ -34,19 +33,18 @@
                                 <ListBoxItem Content="Русский" Tag="ru" />
                             </ListBox>
                             <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                       Text='Если игра всегда на одном языке, выбери его; кириллицу Glossa читает только при "Русский".' />
+                                       Text='Кириллицу Glossa читает только при "Русский".' />
                         </StackPanel>
                     </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Строка из одних иероглифов" Tag="когда язык определяется по тексту"
-                                            Style="{StaticResource SettingRowTop}">
+                    <HeaderedContentControl Header="Строка из одних иероглифов" Style="{StaticResource SettingRowTop}">
                         <StackPanel>
                             <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding PreferredCjk}">
                                 <ListBoxItem Content="Китайский" Tag="zh" />
                                 <ListBoxItem Content="Японский" Tag="ja" />
                             </ListBox>
                             <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                       Text="Без каны японскую строку не отличить от китайской - она прочтётся на этом языке." />
+                                       Text="Без каны японскую строку не отличить от китайской." />
                         </StackPanel>
                     </HeaderedContentControl>
                 </StackPanel>
@@ -59,8 +57,6 @@
                 <StackPanel>
                     <TextBlock Text="Распознавание и разбор" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
                     <StackPanel x:Name="Engines" />
-                    <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0"
-                               Text="Всё это работает без интернета." />
                 </StackPanel>
             </Border>
         </Grid>

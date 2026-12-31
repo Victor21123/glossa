@@ -69,8 +69,6 @@
             </ListBox>
             <StackPanel>
                 <TextBlock Text="Справочники" Style="{StaticResource PageTitle}" />
-                <TextBlock Style="{StaticResource SectionDescription}"
-                           Text='Статьи скачанных словарей видны в карточке и у слова в "Словаре".' />
             </StackPanel>
         </DockPanel>
 
@@ -114,12 +112,11 @@
                            Text='Словарей пока нет - они во вкладке "Каталог".' />
                 <StackPanel Margin="0,8,0,0">
                     <Border Style="{StaticResource GroupRule}" />
-                    <HeaderedContentControl Header="Статей на словарь в карточке" Tag='в пресете "Больше"; в "Стандарте" словари свёрнуты'
+                    <HeaderedContentControl Header="Статей на словарь в карточке" Tag='в пресете "Больше"'
                                             Style="{StaticResource SettingRow}">
                         <ComboBox Width="110" HorizontalAlignment="Left" SelectedItem="{Binding EntriesPerDictionary}" x:Name="EntryCounts" />
                     </HeaderedContentControl>
-                    <HeaderedContentControl Header="Подсказывать ИИ значения из справочников" Style="{StaticResource SettingRow}"
-                                            Tag="смысл решает реплика; словарь помогает выбрать значение">
+                    <HeaderedContentControl Header="Подсказывать ИИ значения из справочников" Style="{StaticResource SettingRow}">
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HintAi}" />
                     </HeaderedContentControl>
                 </StackPanel>
@@ -223,7 +220,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <CheckBox Content="Хранить скачанные исходники - пересборка без новой загрузки" IsChecked="{Binding KeepSources}" Margin="14,18,0,0" />
+                <CheckBox Content="Хранить скачанные исходники" IsChecked="{Binding KeepSources}" Margin="14,18,0,0" />
             </StackPanel>
 
             <Border Grid.Column="2" Style="{StaticResource SidePanel}" DataContext="{Binding SelectedEntry}"
@@ -256,8 +253,6 @@
                     <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,2,0,0">
                         <Button Content="{Binding ActionText}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="OnInstall" />
                     </Border>
-                    <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0"
-                               Text="Загрузка идёт через системный прокси, при ошибке - напрямую." />
                 </StackPanel>
             </Border>
         </Grid>
@@ -325,12 +320,12 @@
                                 <TextBlock Text="->" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="10,0" />
                                 <TextBox Width="80" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" theme:Hint.Text="ru" />
                                 <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,0,0"
-                                           Text="угадано по заголовку файла; en, ja, zh, ru" />
+                                           Text="en, ja, zh, ru" />
                             </StackPanel>
                         </Grid>
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <Button Content="Собрать словарь" Style="{StaticResource PrimaryButton}" Click="OnBuild" />
-                            <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,0,0" Text="около минуты; исходный файл не меняется" />
+                            <TextBlock Style="{StaticResource Note}" VerticalAlignment="Center" Margin="14,0,0,0" Text="около минуты" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -359,8 +354,6 @@
                 <StackPanel>
                     <TextBlock Text="Подходящие форматы" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
                     <StackPanel x:Name="Formats" />
-                    <TextBlock Style="{StaticResource Note}" Margin="0,14,0,0"
-                               Text="Файл не уходит в интернет." />
                 </StackPanel>
             </Border>
         </Grid>

@@ -56,7 +56,7 @@
                 </DockPanel>
 
                 <StackPanel>
-                    <HeaderedContentControl Header="Название" Tag="в словаре и коллекциях" Style="{StaticResource SettingRow}">
+                    <HeaderedContentControl Header="Название" Style="{StaticResource SettingRow}">
                         <StackPanel Orientation="Horizontal">
                             <TextBox x:Name="NameBox" Width="360" LostKeyboardFocus="OnNameCommit" KeyDown="OnNameKey" />
                             <TextBlock x:Name="FirstTitle" Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" />
@@ -66,11 +66,7 @@
                     <HeaderedContentControl Header="Программы" Tag="по ним Glossa узнаёт игру" Style="{StaticResource SettingRowTop}">
                         <StackPanel>
                             <StackPanel x:Name="Programs" />
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                <Button Content="Ещё программа" Click="OnAddProgram" />
-                                <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           Text="если у игры отдельный лаунчер или несколько exe" />
-                            </StackPanel>
+                            <Button Content="Ещё программа" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnAddProgram" />
                         </StackPanel>
                     </HeaderedContentControl>
 

@@ -35,7 +35,6 @@ public partial class CardSection : UserControl
             box.Unchecked += (_, _) => model.SetPartShown(key, false);
             Parts.Children.Add(box);
         }
-        Description.Text = $"Как выглядит окно, которое открывается по {model.Hotkey}.";
         Card.DataContext = _card;
         FillPreview();
         ApplyLook(); // Loaded comes later on screen and never off screen (snapshots)
@@ -82,7 +81,7 @@ public partial class CardSection : UserControl
         if (word is null)
         {
             Example(_card);
-            PreviewNote.Text = "Пример: в словаре пока нет слов с кадром из игры. \"Как у окна\" повторяет тему Glossa.";
+            PreviewNote.Text = "Пример: в словаре пока нет слов с кадром из игры.";
             return;
         }
 
@@ -118,7 +117,7 @@ public partial class CardSection : UserControl
         _box = word.WordBox;
         Shot.Source = _shot;
         var game = word.WindowTitle ?? word.AppExe;
-        PreviewNote.Text = $"Твоё последнее слово{(game is { Length: > 0 } ? " из \"" + game + "\"" : "")}. \"Как у окна\" повторяет тему Glossa.";
+        PreviewNote.Text = $"Твоё последнее слово{(game is { Length: > 0 } ? " из \"" + game + "\"" : "")}.";
     }
 
     /// <summary>

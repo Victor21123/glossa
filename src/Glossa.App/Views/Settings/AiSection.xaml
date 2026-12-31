@@ -514,7 +514,6 @@
             <StackPanel>
                 <Expander x:Name="LineRow" Header="Перевод реплики" Style="{StaticResource FineRow}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="Реплику может переводить другая модель, чем пишет карточку слова." />
                         <ComboBox Width="320" HorizontalAlignment="Left" ItemsSource="{Binding LineEngines}" SelectedValuePath="Key" SelectedValue="{Binding TranslatorEngine}" />
                     </StackPanel>
                 </Expander>
@@ -600,8 +599,6 @@
                                 <ComboBoxItem Content="через 30 минут"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="никогда"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                             </ComboBox>
-                            <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                       Text="первое чтение после выгрузки загружает глаза несколько секунд" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>

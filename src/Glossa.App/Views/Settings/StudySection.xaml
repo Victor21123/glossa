@@ -21,7 +21,6 @@
     <StackPanel>
         <StackPanel Margin="0,0,0,22">
             <TextBlock Text="Учёба" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Как собирается сессия повторения и что видно на карточке." Style="{StaticResource SectionDescription}" />
         </StackPanel>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -32,37 +31,29 @@
 
             <StackPanel VerticalAlignment="Top">
                 <HeaderedContentControl Header="Карточек в сессии" Style="{StaticResource SettingRow}">
-                    <StackPanel Orientation="Horizontal">
-                        <ComboBox Width="110" SelectedValuePath="Tag" SelectedValue="{Binding StudySessionSize}">
-                            <ComboBoxItem Content="10"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="15"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="20"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="30"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="50"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                        </ComboBox>
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="язык и игру для сессии выбираешь на экране &quot;Учёба&quot;" />
-                    </StackPanel>
+                    <ComboBox Width="110" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding StudySessionSize}">
+                        <ComboBoxItem Content="10"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="15"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="20"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="30"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="50"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                    </ComboBox>
                 </HeaderedContentControl>
 
                 <HeaderedContentControl Header="Новых карточек в день" Style="{StaticResource SettingRow}">
-                    <StackPanel Orientation="Horizontal">
-                        <ComboBox Width="110" SelectedValuePath="Tag" SelectedValue="{Binding StudyNewPerDay}">
-                            <ComboBoxItem Content="0"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="5"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="10"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="20"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="30"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="50"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                        </ComboBox>
-                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="как в Anki; новые берутся только из твоего словаря" />
-                    </StackPanel>
+                    <ComboBox Width="110" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding StudyNewPerDay}">
+                        <ComboBoxItem Content="0"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="5"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="10"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="20"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="30"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="50"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                    </ComboBox>
                 </HeaderedContentControl>
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="Учебные шаги" Tag="для новых слов" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Учебные шаги" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <ComboBox Width="200" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding StudyLearnSteps}">
                             <ComboBoxItem Content="1 мин, 10 мин" Tag="1 10" />
@@ -102,13 +93,13 @@
                             <ComboBoxItem Content="1 мин, 10 мин" Tag="1 10" />
                         </ComboBox>
                         <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                   Text="затем снова через день; слово станет &quot;труднее&quot; на 20%" />
+                                   Text="затем снова через день" />
                     </StackPanel>
                 </HeaderedContentControl>
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="&quot;Не могу запомнить&quot;" Tag="слова с пометкой" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="&quot;Не могу запомнить&quot;" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Slider Width="280" Minimum="0" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True" SmallChange="10"
@@ -120,7 +111,7 @@
                     </StackPanel>
                 </HeaderedContentControl>
 
-                <HeaderedContentControl Header="Новые слова" Tag="в каком порядке" Style="{StaticResource SettingRow}">
+                <HeaderedContentControl Header="Новые слова" Style="{StaticResource SettingRow}">
                     <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding StudyNewOrder}" HorizontalAlignment="Left">
                         <ListBoxItem Content="Чаще искал" Tag="lookups" />
                         <ListBoxItem Content="Недавние" Tag="recent" />
@@ -164,7 +155,7 @@
 
                 <Border Style="{StaticResource GroupRule}" />
 
-                <HeaderedContentControl Header="Напоминания" Tag="по часам компьютера" Style="{StaticResource SettingRowTop}">
+                <HeaderedContentControl Header="Напоминания" Style="{StaticResource SettingRowTop}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StudyReminders}" VerticalAlignment="Center" />
@@ -180,7 +171,7 @@
                             </ComboBox>
                         </StackPanel>
                         <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                   Text="уведомление в трее, если за день ещё не занимался и есть что повторять; щелчок открывает учёбу" />
+                                   Text="если за день ещё не занимался" />
                     </StackPanel>
                 </HeaderedContentControl>
 
@@ -260,8 +251,6 @@
                                 <TextBlock Grid.Row="5" Grid.Column="2" Text="как в Anki: без предела (100 лет)" Style="{StaticResource MoreNote}" />
                             </Grid>
                             <CheckBox Margin="0,14,0,0" Content="Откладывать вторую карточку слова до следующей сессии" IsChecked="{Binding StudyBurySiblings}" />
-                            <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="при направлении &quot;Оба&quot;: иначе вторая карточка может прийти сразу после ответа на первую" />
                         </StackPanel>
                     </StackPanel>
                 </HeaderedContentControl>

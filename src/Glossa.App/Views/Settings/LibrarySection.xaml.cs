@@ -29,8 +29,7 @@ public partial class LibrarySection : UserControl
         _library = library;
         DataContext = new LibrarySectionContext(model, library);
         ShotsFolder.Content = DataPaths.Shots;
-        QuotesNote.Text = $"\"Реплика\", \"Выделение\" и \"Весь экран\" - сами, живой перевод - по {services.Settings.Quotes.LiveHotkey}; "
-                          + "смотреть - \"Словарь\" -> \"Цитаты\"";
+        QuotesNote.Text = $"живой перевод - по {services.Settings.Quotes.LiveHotkey}, остальное само";
         FillPreview();
         FaceShot.SizeChanged += (_, _) => ArrangeFace();
         Loaded += async (_, _) =>
@@ -68,7 +67,7 @@ public partial class LibrarySection : UserControl
         BackDefinition.Visibility = string.IsNullOrEmpty(w.Definition) ? Visibility.Collapsed : Visibility.Visible;
         BackContext.Text = w.ContextTranslation ?? "";
         BackMeta.Text = string.Join(", ", new[] { w.Level, w.PartOfSpeech }.Where(x => !string.IsNullOrEmpty(x)));
-        PreviewNote.Text = "Так заметка с последним словом выглядит в Anki с нынешними галочками.";
+        PreviewNote.Text = "Твоё последнее слово.";
         ShowPicture(w);
 
         if (w.ShotFile is { } file && File.Exists(Path.Combine(DataPaths.Root, file)))

@@ -80,7 +80,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string CardTheme
     {
         get => S.Popup.Theme;
-        set => Set(() => S.Popup.Theme = value, also: nameof(AccentHint));
+        set => Set(() => S.Popup.Theme = value, also: nameof(DiscoHint));
     }
 
     public string Accent { get => S.Popup.Accent; set => Set(() => S.Popup.Accent = value, also: nameof(IsCustomAccent)); }
@@ -98,9 +98,8 @@ public sealed class SettingsViewModel : ObservableObject
 
     public bool HideFromCapture { get => S.Popup.HideFromCapture; set => Set(() => S.Popup.HideFromCapture = value); }
 
-    public string AccentHint => _services.Theme.CardKind(CardTheme) == ThemeKind.Disco
-        ? "в \"Диско\" свой, янтарный"
-        : "подсветка слова и отметки";
+    /// <summary>The accent and the tint do nothing in «Диско», so their rows say why; no hint in the other themes.</summary>
+    public string? DiscoHint => _services.Theme.CardKind(CardTheme) == ThemeKind.Disco ? "в \"Диско\" свой" : null;
 
     // ---- Вызов и клавиши ----
 
@@ -508,7 +507,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     // ---- Приложение ----
 
-    public string Theme { get => S.Theme; set => Set(() => S.Theme = value, also: nameof(AccentHint)); }
+    public string Theme { get => S.Theme; set => Set(() => S.Theme = value, also: nameof(DiscoHint)); }
 
     public bool StartWithWindows
     {
