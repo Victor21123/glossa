@@ -24,7 +24,6 @@ public partial class MainWindow : Window
     private readonly AppServices _services;
     private readonly DispatcherTimer _aiTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private WordEntry? _shown;
-    private Glossa.Core.Ocr.PixelRect? _shotBox;
 
     public MainWindow(AppServices services)
     {
@@ -235,62 +234,12 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The saved scene with the word outlined, both in screenshot pixels inside one Viewbox.</summary>
+    /// <summary>The saved scene with the word ringed, close enough to read it.</summary>
     private void ShowShot(WordEntry? entry)
     {
-        ShotOverlay.Children.Clear();
-        ShotImage.Source = null;
-        var path = entry?.ShotPath;
-        NoShot.Visibility = path is not null && File.Exists(path) ? Visibility.Collapsed : Visibility.Visible;
-        if (path is null || !File.Exists(path)) return;
-
-        var img = new BitmapImage();
-        img.BeginInit();
-        img.CacheOption = BitmapCacheOption.OnLoad; // do not lock the file
-        img.UriSource = new Uri(path);
-        img.EndInit();
-        ShotImage.Source = img;
-        ShotImage.Width = img.PixelWidth;
-        ShotImage.Height = img.PixelHeight;
-        ShotOverlay.Width = img.PixelWidth;
-        ShotOverlay.Height = img.PixelHeight;
-        _shotBox = entry!.WordBox;
-        PlaceShot();
-
-        if (entry.WordBox is { } b)
-        {
-            var scale = Math.Max(1, img.PixelWidth / 1200.0);
-            // White with a dark edge in any theme: it lies over the game picture, as on the still frame.
-            foreach (var (brush, thickness) in new[] { (GameRing.Edge, 6.0), (GameRing.Ink, 3.0) })
-            {
-                var ring = new Rectangle
-                {
-                    Width = b.Width + 12 * scale, Height = b.Height + 8 * scale, RadiusX = 5 * scale, RadiusY = 5 * scale,
-                    StrokeThickness = thickness * scale, Stroke = brush,
-                };
-                Canvas.SetLeft(ring, b.Left - 6 * scale);
-                Canvas.SetTop(ring, b.Top - 4 * scale);
-                ShotOverlay.Children.Add(ring);
-            }
-        }
-    }
-
-    private void OnShotSized(object sender, SizeChangedEventArgs e) => PlaceShot();
-
-    /// <summary>
-    /// The frame fills its panel; the word, when known, sits in the middle of what the chips along the bottom leave in
-    /// view. Centred as a whole it could hide under them: game dialogue is usually at the bottom of the screen.
-    /// </summary>
-    private void PlaceShot()
-    {
-        if (ShotImage.Source is not BitmapSource img || FrameBorder.ActualWidth <= 0) return;
-        const double chips = 58; // the row of chips along the bottom edge
-        double w = FrameBorder.ActualWidth, h = FrameBorder.ActualHeight, iw = img.PixelWidth, ih = img.PixelHeight;
-        var scale = Math.Max(w / iw, h / ih);
-        var (cx, cy) = _shotBox is { } b ? (b.CenterX, b.CenterY) : (iw / 2, ih / 2);
-        var left = Math.Clamp(w / 2 - cx * scale, w - iw * scale, 0);
-        var top = Math.Clamp((h - chips) / 2 - cy * scale, h - ih * scale, 0);
-        ShotGrid.RenderTransform = new MatrixTransform(scale, 0, 0, scale, left, top);
+        var frame = entry?.ShotPath is { } path && File.Exists(path) ? ImageFiles.Frame(path, int.MaxValue) : null;
+        NoShot.Visibility = frame is null ? Visibility.Visible : Visibility.Collapsed;
+        Shot.Show(frame, entry?.WordBox, ring: true, entry?.Word.Word);
     }
 
     /// <summary>The sentence with the word highlighted (inverse, like the card).</summary>

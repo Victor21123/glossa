@@ -36,6 +36,7 @@ public partial class StudyPage : UserControl
     private int _answered;
     private BitmapImage? _shot;
     private PixelRect? _box;
+    private string _boxText = "";
     private SavedWord? _word;
 
     /// <summary>Pictures picked from the back during this review: a word answered «Снова» comes back with its new one.</summary>
@@ -503,6 +504,7 @@ public partial class StudyPage : UserControl
         img.EndInit();
         _shot = img;
         _box = w!.WordBox;
+        _boxText = w.Word;
         FrameImage.Source = img;
         var context = w.Contexts.FirstOrDefault();
         var game = GameProfiles.DisplayName(_services!.Settings.Games, context?.AppExe ?? w.AppExe, context?.WindowTitle ?? w.WindowTitle);
@@ -517,10 +519,7 @@ public partial class StudyPage : UserControl
     {
         if (_shot is null || Frame.ActualWidth <= 0) return;
         double w = Frame.ActualWidth, h = Frame.ActualHeight, iw = _shot.PixelWidth, ih = _shot.PixelHeight;
-        var scale = Math.Max(w / iw, h / ih) * 1.25;
-        var (cx, cy) = _box is { } b ? (b.CenterX, b.CenterY) : (iw / 2, ih / 2);
-        var left = Math.Clamp(w / 2 - cx * scale, w - iw * scale, 0);
-        var top = Math.Clamp(h / 2 - cy * scale, h - ih * scale, 0);
+        var (scale, left, top) = FrameView.Fit(w, h, iw, ih, _box, _box is { } word ? FrameView.LineOf(word, _boxText) : 0, zoom: 1.25);
         FrameImage.Width = iw * scale;
         FrameImage.Height = ih * scale;
         Canvas.SetLeft(FrameImage, left);

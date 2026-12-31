@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Glossa.App.Theme;
+using Glossa.Core.Library;
 using Glossa.Core.Ocr;
 
 namespace Glossa.App.Views;
@@ -10,8 +11,9 @@ namespace Glossa.App.Views;
 public sealed record GameFrame(BitmapSource Image, int Width, int Height);
 
 /// <summary>
-/// A saved frame on «Главная», 16:9 at the width it is given, with rounded corners: the whole frame, or closer to the word
-/// (<see cref="Zoom"/>); the word may be ringed as on every other frame (<see cref="GameRing"/>).
+/// A saved frame with rounded corners, 16:9 at the width it is given or filling its place (<see cref="Fill"/>): the whole
+/// frame, and closer to the word when it could not be read that way (<see cref="FrameView"/>); the word may be ringed
+/// (<see cref="GameRing"/>).
 /// </summary>
 public sealed class GameShot : FrameworkElement
 {
@@ -23,6 +25,7 @@ public sealed class GameShot : FrameworkElement
 
     private GameFrame? _frame;
     private PixelRect? _box;
+    private double _line;
     private bool _ring;
 
     public GameShot() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
@@ -31,30 +34,34 @@ public sealed class GameShot : FrameworkElement
     public double Zoom { get; init; } = 1;
     public double Radius { get; init; } = 8;
 
+    /// <summary>A small picture of the scene: it does not come closer for the word to be read.</summary>
+    public bool Thumbnail { get; init; }
+
+    /// <summary>Takes the whole place it is given instead of 16:9.</summary>
+    public bool Fill { get; init; }
+
+    /// <summary>Points along the bottom edge that chips lie over: the word is kept above them.</summary>
+    public double Below { get; init; }
+
     /// <param name="box">The word (or the line) in the file's pixels: kept in view, ringed when <paramref name="ring"/>.</param>
-    public void Show(GameFrame? frame, PixelRect? box, bool ring)
+    /// <param name="text">What stands in the box: several lines in one box are told by it.</param>
+    public void Show(GameFrame? frame, PixelRect? box, bool ring, string? text = null)
     {
         (_frame, _box, _ring) = (frame, box, ring);
+        _line = box is { } b ? FrameView.LineOf(b, text) : 0;
         InvalidateVisual();
     }
 
     /// <summary>Where the word or the line stands in this element, null without a frame.</summary>
-    public Rect? BoxPlace() => _frame is { } f && _box is { } b && Place(f) is var (scale, left, top)
-        ? new Rect(left + b.Left * scale, top + b.Top * scale, b.Width * scale, b.Height * scale) : null;
+    public Rect? BoxPlace() => _frame is { } f && _box is { } b && Place(f).Of(b) is var on ? new Rect(on.Left, on.Top, on.Width, on.Height) : null;
 
-    /// <summary>The frame covers the element; what does not fit is cut away from the word.</summary>
-    private (double Scale, double Left, double Top) Place(GameFrame f)
-    {
-        double w = RenderSize.Width, h = RenderSize.Height;
-        var scale = Math.Max(w / f.Width, h / f.Height) * Zoom;
-        var (x, y) = _box is { } b ? (b.CenterX, b.CenterY) : (f.Width / 2.0, f.Height / 2.0);
-        return (scale, Math.Clamp(w / 2 - x * scale, Math.Min(0, w - f.Width * scale), 0),
-            Math.Clamp(h / 2 - y * scale, Math.Min(0, h - f.Height * scale), 0));
-    }
+    private FrameView.Place Place(GameFrame f) => FrameView.Fit(RenderSize.Width, RenderSize.Height, f.Width, f.Height, _box, _line, Zoom, Below,
+        Thumbnail ? 0 : FrameView.Readable);
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
+        if (Fill) return new Size(width, double.IsInfinity(availableSize.Height) ? 0 : availableSize.Height);
         return new Size(width, Math.Round(width * 9 / 16));
     }
 

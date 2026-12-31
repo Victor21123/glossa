@@ -773,7 +773,7 @@ public partial class HomePage : UserControl
             EmptyNote.Text = !translate ? $"Наведи курсор на слово в игре и нажми {key} - слово попадёт сюда."
                 : _services.Settings.Quotes.Save ? $"Нажми {key} в игре - переведённые реплики попадут сюда."
                 : "Реплики не сохраняются: это выключено в настройках \"Словарь и Anki\".";
-            ShowScene(null, null);
+            ShowScene(null, null, "");
         }
     }
 
@@ -801,7 +801,7 @@ public partial class HomePage : UserControl
         var word = (scene.Headword, scene.Word.Language);
         if (_speak != word) SpeakNote.Visibility = Visibility.Collapsed;
         _speak = word;
-        ShowScene(scene.ShotPath, scene.WordBox);
+        ShowScene(scene.ShotPath, scene.WordBox, scene.Word.Word);
     }
 
     private void ShowLine(QuoteEntry scene)
@@ -812,14 +812,14 @@ public partial class HomePage : UserControl
         QuoteText.Text = scene.Text;
         QuoteText.FontFamily = scene.TextFont;
         PlateText.Text = scene.Translation;
-        ShowScene(scene.ShotPath, scene.Box);
+        ShowScene(scene.ShotPath, scene.Box, scene.Text);
     }
 
     /// <summary>
     /// The big frame. Without one its place stays while others in the row have theirs, so that the page does not jump from
     /// click to click; with no frames at all the words take the whole width.
     /// </summary>
-    private void ShowScene(string? path, PixelRect? box)
+    private void ShowScene(string? path, PixelRect? box, string text)
     {
         _scenePath = File.Exists(path) ? path : null;
         _framed = _sceneId is not null && (_framed || _scenePath is not null);
@@ -827,7 +827,7 @@ public partial class HomePage : UserControl
         NoShot.Visibility = Shown(_scenePath is null);
         _reading = false;
         if (_scenePath is null) Shot.Show(null, null, false);
-        else ShowFrame(Shot, _scenePath, 1920, box, ring: !_sceneIsQuote);
+        else ShowFrame(Shot, _scenePath, BigFrame, box, ring: !_sceneIsQuote, text);
         PlacePlate();
     }
 
@@ -890,7 +890,7 @@ public partial class HomePage : UserControl
     /// <summary>A small frame, closer to the word than the whole screen, and what stands under it; the game's name in place of a missing frame.</summary>
     private Button ShotButton(string id, string? path, PixelRect? box, string? game, string name, params TextBlock[] texts)
     {
-        var shot = new GameShot { Zoom = 1.35, Radius = 6 };
+        var shot = new GameShot { Zoom = 1.35, Radius = 6, Thumbnail = true };
         shot.SetResourceReference(GameShot.BlankProperty, "Well");
         var picture = new Grid { Margin = new Thickness(0, 0, 0, 9) };
         picture.Children.Add(shot);
@@ -924,7 +924,10 @@ public partial class HomePage : UserControl
     private readonly Dictionary<(string Path, int Width), Task<GameFrame?>> _frames = [];
     private readonly HashSet<(string Path, int Width)> _used = [];
 
-    private async void ShowFrame(GameShot shot, string path, int width, PixelRect? box, bool ring)
+    /// <summary>The big frame is read as it was saved, up to a 4K screen: close to a small word fewer pixels would be a blur.</summary>
+    private const int BigFrame = 3840;
+
+    private async void ShowFrame(GameShot shot, string path, int width, PixelRect? box, bool ring, string? text = null)
     {
         var key = (path, width);
         _used.Add(key);
@@ -938,7 +941,7 @@ public partial class HomePage : UserControl
             var frame = await reading;
             if (shot == Shot && _scenePath != path) return; // another scene meanwhile
             if (shot == Shot) _reading = false;
-            shot.Show(frame, box, ring);
+            shot.Show(frame, box, ring, text);
             if (shot == Shot) PlacePlate();
         }
         catch (Exception ex)

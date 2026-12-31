@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Shapes;
 using Glossa.App.Theme;
 using Glossa.App.ViewModels;
 using Microsoft.Win32;
@@ -46,27 +45,12 @@ public partial class QuotesPage : UserControl
 
     private void OnSized(object sender, SizeChangedEventArgs e) => FrameBox.Height = Math.Clamp(ActualHeight * 0.45, 240, 560);
 
-    /// <summary>The quote's frame with its line ringed, white with a dark edge over the game picture as everywhere.</summary>
+    /// <summary>The quote's frame with its line ringed, close enough to read it.</summary>
     private void ShowFrame(QuoteEntry? entry)
     {
-        FrameOverlay.Children.Clear();
-        var image = ImageFiles.Load(entry?.ShotPath);
-        FrameImage.Source = image;
-        NoFrame.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
-        if (image is null) return;
-        FrameImage.Width = FrameOverlay.Width = image.PixelWidth;
-        FrameImage.Height = FrameOverlay.Height = image.PixelHeight;
-        if (entry!.Box is not { } b) return;
-        foreach (var (brush, thickness) in new[] { (GameRing.Edge, 5.0), (GameRing.Ink, 2.5) })
-        {
-            var ring = new Rectangle
-            {
-                Width = b.Width + 14, Height = b.Height + 10, RadiusX = 5, RadiusY = 5, StrokeThickness = thickness, Stroke = brush,
-            };
-            Canvas.SetLeft(ring, b.Left - 7);
-            Canvas.SetTop(ring, b.Top - 5);
-            FrameOverlay.Children.Add(ring);
-        }
+        var frame = entry?.ShotPath is { } path && File.Exists(path) ? ImageFiles.Frame(path, int.MaxValue) : null;
+        NoFrame.Visibility = frame is null ? Visibility.Visible : Visibility.Collapsed;
+        Shot.Show(frame, entry?.Box, ring: true, entry?.Text);
     }
 
     private void OnModeSwitch(object sender, SelectionChangedEventArgs e)

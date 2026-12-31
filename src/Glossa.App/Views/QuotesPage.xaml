@@ -154,13 +154,8 @@
             <StackPanel Margin="28,22,28,24">
                 <Border x:Name="FrameBox" Height="420" CornerRadius="10" Background="#FF1C1A18" ClipToBounds="True">
                     <Grid>
-                        <!-- The frame (1280 px) and the ring around the line, scaled together. -->
-                        <Viewbox Stretch="Uniform">
-                            <Grid x:Name="FrameGrid">
-                                <Image x:Name="FrameImage" Stretch="None" />
-                                <Canvas x:Name="FrameOverlay" IsHitTestVisible="False" />
-                            </Grid>
-                        </Viewbox>
+                        <!-- The frame (1280 px) fills the panel, the line readable and in view above the chip. -->
+                        <v:GameShot x:Name="Shot" Fill="True" Below="58" Radius="10" />
                         <TextBlock x:Name="NoFrame" Text="Кадра нет" Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Border Background="{DynamicResource Surface}" CornerRadius="7" Height="30" Padding="12,0" Margin="14"
                                 HorizontalAlignment="Left" VerticalAlignment="Bottom">
