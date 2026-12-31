@@ -62,6 +62,14 @@ public sealed class AnkiConnectSync(HttpClient http, string url = "http://127.0.
                     fields.Remove("MeaningImage");
                     fields.Remove("MeaningCredit");
                 }
+                // A file gone from this PC, a voice that did not answer: what the note already has is kept, not emptied.
+                if (options.IncludeImages && image is null && w.ShotFile is not null) fields.Remove("Image");
+                if (options.Audio is not null && audio is null) fields.Remove("Audio");
+                if (options.IncludeMeaningPictures && meaning is null && w.Picture is not null)
+                {
+                    fields.Remove("MeaningImage");
+                    fields.Remove("MeaningCredit");
+                }
                 await InvokeAsync("updateNoteFields", new JsonObject
                 {
                     ["note"] = new JsonObject { ["id"] = existing[0], ["fields"] = fields },

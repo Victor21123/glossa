@@ -345,6 +345,7 @@ public sealed class LibraryViewModel : ObservableObject
             LoadArticles();
             OnPropertyChanged(nameof(SelectedCollections));
             OnPropertyChanged(nameof(UnpinHint));
+            CatchUp();
         }
     }
 
@@ -380,8 +381,31 @@ public sealed class LibraryViewModel : ObservableObject
     public bool Busy { get => _busy; set { if (SetProperty(ref _busy, value)) OnPropertyChanged(nameof(ExportEnabled)); } }
     public string Summary => $"{View.Cast<object>().Count()} из {Items.Count}";
 
+    private bool _stale;
+
+    /// <summary>
+    /// The library changed elsewhere (a word looked up in the game): the list follows, but not under the user's hands - a
+    /// reload replaces the open entry, and what is being typed into it would be lost. It catches up when the edit ends.
+    /// </summary>
+    public void Follow()
+    {
+        if (Selected is { IsEditing: true }) _stale = true;
+        else Reload();
+    }
+
+    private void CatchUp()
+    {
+        if (!_stale) return;
+        // After the list has finished moving its selection: this may be called from inside it.
+        System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            if (_stale) Follow();
+        });
+    }
+
     public void Reload()
     {
+        _stale = false;
         var selectedId = Selected?.Word.Id;
         _collections = _services.Library.Collections();
         OnPropertyChanged(nameof(ManualCollections));
@@ -633,6 +657,7 @@ public sealed class LibraryViewModel : ObservableObject
     public void CancelEdit()
     {
         if (Selected is { } w) w.IsEditing = false;
+        CatchUp();
     }
 
     public void SaveEdit()
@@ -644,6 +669,7 @@ public sealed class LibraryViewModel : ObservableObject
         if (stored is not null) entry.Accept(stored);
         LoadArticles();
         Status = "Изменения сохранены";
+        CatchUp();
     }
 
     public void TogglePin()

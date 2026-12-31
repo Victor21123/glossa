@@ -10,6 +10,7 @@ public sealed class LiveTextWatcher
     private byte[]? _last;
     private byte[]? _recognized;
     private DateTime _lastRecognized = DateTime.MinValue;
+    private DateTime? _movingSince;
     private string? _lastKey;
 
     /// <summary>A scene that keeps moving is still read this often.</summary>
@@ -18,14 +19,29 @@ public sealed class LiveTextWatcher
     /// <summary>A new frame of the game (its <see cref="ScreenFingerprint"/>): whether to recognize its text now.</summary>
     public bool ShouldRecognize(byte[] print, DateTime now)
     {
+        var first = _last is null;
         var moving = ScreenFingerprint.Differs(print, _last);
         _last = print;
-        if (moving && now - _lastRecognized < ForceEvery) return false; // still being drawn: wait until it settles
-        if (!moving && !ScreenFingerprint.Differs(print, _recognized)) return false; // settled on what was already read
+        if (!moving)
+        {
+            _movingSince = null;
+            if (!Unsettled) return false; // settled on what was already read
+        }
+        else if (!first)
+        {
+            // Still being drawn: wait until it settles. The wait counts from the start of the movement, not from the last
+            // reading: after a long still picture a new line would otherwise be read with its first letters only.
+            _movingSince ??= now;
+            var since = _movingSince > _lastRecognized ? _movingSince.Value : _lastRecognized;
+            if (now - since < ForceEvery) return false;
+        }
         _recognized = print;
         _lastRecognized = now;
         return true;
     }
+
+    /// <summary>The last frame was not read yet: with no newer one it has settled, and is offered once more.</summary>
+    public bool Unsettled => _last is not null && ScreenFingerprint.Differs(_last, _recognized);
 
     /// <summary>The dialogue to translate from the recognized paragraphs, or null when there is none or it is the line already shown.</summary>
     public TextBlock? NewLine(IReadOnlyList<TextBlock> blocks, Func<TextBlock, string> target)
@@ -43,6 +59,7 @@ public sealed class LiveTextWatcher
     {
         _last = _recognized = null;
         _lastRecognized = DateTime.MinValue;
+        _movingSince = null;
         _lastKey = null;
     }
 }

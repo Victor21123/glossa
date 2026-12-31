@@ -415,7 +415,8 @@ public sealed partial class LibraryStore : IDisposable
                 """);
             tx.Commit();
         }
-        Exec($"PRAGMA user_version = {SchemaVersion}");
+        // A library a newer Glossa has written keeps its version: lowered, its migrations would run a second time there.
+        if (version < SchemaVersion) Exec($"PRAGMA user_version = {SchemaVersion}");
     }
 
     /// <summary>

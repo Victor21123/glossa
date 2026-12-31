@@ -13,6 +13,9 @@ public static class DictionaryImport
 {
     public const string FileFilter = "Словари (*.dsl;*.dz;*.gz;*.ifo;*.mdx;*.zip)|*.dsl;*.dz;*.gz;*.ifo;*.mdx;*.zip";
 
+    private static readonly string[] StarDictParts =
+        [".dict.dz", ".dict.gz", ".idx.dz", ".idx.gz", ".syn.dz", ".syn.gz"];
+
     public static IDictionaryImporter? ImporterFor(string path)
     {
         var name = Path.GetFileName(path).ToLowerInvariant();
@@ -21,6 +24,8 @@ public static class DictionaryImport
         if (name.EndsWith(".mdx")) return new MdxImporter();
         if (name == "warodai.txt") return new WarodaiImporter();
         if (name.EndsWith(".zip")) return IsYomitan(path) ? new YomitanImporter() : null;
+        // The parts of a StarDict dictionary, packed: its .ifo reads them, alone they are not a DSL.
+        if (StarDictParts.Any(name.EndsWith)) return null;
         if (name.EndsWith(".dz") || name.EndsWith(".gz")) return new DslImporter();
         return null;
     }

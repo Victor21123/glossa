@@ -191,8 +191,18 @@ public sealed class LookupController(
         catch (Exception ex)
         {
             log.Error("Lookup failed", ex);
-            vm.Error = ex.Message;
             vm.IsBusy = false;
+            if (popup.IsVisible)
+            {
+                vm.Error = ex.Message;
+            }
+            else
+            {
+                // Failed before the card came up (the recognition): without it nothing is seen, and a paused game wakes only
+                // when the card closes.
+                vm.ShowMessage("Не получилось: " + ex.Message);
+                popup.ShowNear(new PixelRect(x, y, x + 1, y + 1));
+            }
             Report(context.Trigger, "ошибка: " + ex.Message, ok: false);
         }
     }

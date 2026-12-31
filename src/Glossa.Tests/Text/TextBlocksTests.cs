@@ -185,9 +185,24 @@ public class LiveTextWatcherTests
         var t = DateTime.UtcNow;
         watcher.ShouldRecognize(Frame(10), t);
         var reads = 0;
-        for (var i = 1; i <= 10; i++)
+        for (var i = 1; i <= 11; i++)
             if (watcher.ShouldRecognize(Frame((byte)(10 + i * 10)), t.AddMilliseconds(400 * i))) reads++;
-        Assert.Equal(2, reads); // at 2.0 s and 4.0 s
+        Assert.Equal(2, reads); // 2 s after it began to move, and 2 s later
+    }
+
+    [Fact]
+    public void A_line_typed_out_after_a_long_still_picture_is_read_when_it_is_complete()
+    {
+        var watcher = new LiveTextWatcher();
+        var t = DateTime.UtcNow;
+        Assert.True(watcher.ShouldRecognize(Frame(10), t));
+        Assert.False(watcher.Unsettled);
+        for (var i = 0; i < 4; i++) // ten seconds later the letters come one by one
+            Assert.False(watcher.ShouldRecognize(Frame(10, 30 * (i + 1)), t.AddSeconds(10 + 0.4 * i)));
+        // The screen stopped changing, so no new frame comes: the last one is offered again and is read.
+        Assert.True(watcher.Unsettled);
+        Assert.True(watcher.ShouldRecognize(Frame(10, 120), t.AddSeconds(11.6)));
+        Assert.False(watcher.Unsettled);
     }
 
     [Fact]

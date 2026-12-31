@@ -210,6 +210,23 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_library_of_a_newer_glossa_keeps_its_version()
+    {
+        new LibraryStore(_path).Dispose();
+        object? Pragma(string sql)
+        {
+            using var db = new SqliteConnection($"Data Source={_path};Pooling=False");
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = sql;
+            return cmd.ExecuteScalar();
+        }
+        Pragma("PRAGMA user_version = 99");
+        new LibraryStore(_path).Dispose();
+        Assert.Equal(99L, Pragma("PRAGMA user_version"));
+    }
+
+    [Fact]
     public void Older_duplicates_merge_into_the_oldest_entry_keeping_its_anki_identity()
     {
         // A library written before sentences were kept per word: one row per word and sentence.

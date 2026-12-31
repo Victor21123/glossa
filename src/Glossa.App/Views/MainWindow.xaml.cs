@@ -74,7 +74,7 @@ public partial class MainWindow : Window
         // The app outlives this window: listen only while it is open.
         void Reload()
         {
-            _library.Reload();
+            _library.Follow();
             QuotesPage.Reload();
             if (HomePage.IsVisible) HomePage.Refresh();
             StudyPage.Refresh();

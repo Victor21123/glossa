@@ -176,11 +176,10 @@ public static class AnkiNoteType
 
     private static string ContextHtml(SavedWord w)
     {
-        var ctx = w.Context ?? "";
-        var len = w.Word.Length;
-        if (w.ContextOffset < 0 || w.ContextOffset + len > ctx.Length) return E(ctx);
-        return E(ctx[..w.ContextOffset]) + "<b>" + E(ctx.Substring(w.ContextOffset, len)) + "</b>"
-               + E(ctx[(w.ContextOffset + len)..]);
+        // The word as this sentence has it ("went"), which need not be as long as the word first saved ("go").
+        var length = (w.Contexts.FirstOrDefault()?.Surface ?? w.Word).Length;
+        return string.Concat(Text.Highlight.Split(w.Context, w.ContextOffset, length)
+            .Select(p => p.IsWord ? "<b>" + E(p.Text) + "</b>" : E(p.Text)));
     }
 
     private static string E(string? s) => WebUtility.HtmlEncode(s ?? "");

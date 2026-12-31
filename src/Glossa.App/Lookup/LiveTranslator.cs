@@ -97,6 +97,7 @@ public sealed class LiveTranslator(
         var watcher = new LiveTextWatcher();
         ScreenCapture.WatchSession? watch = null;
         var away = false;
+        CapturedFrame? waiting = null; // the last frame while its picture has not settled
         try
         {
             while (!ct.IsCancellationRequested)
@@ -139,15 +140,20 @@ public sealed class LiveTranslator(
                 {
                     watch.Dispose(); // a mode switch: the next turn opens a new one
                     watch = null;
+                    waiting = null;
                     continue;
                 }
+                // No new frame means nothing moved: the line that was being typed out is finished, its last frame is read now.
+                if (frame is null && watcher.Unsettled) frame = waiting;
                 if (frame is null) continue;
+                waiting = frame;
 
                 // The whole game window is read each time, so a column of vertical text is never cut by the region: no taller second
                 // look here as in a lookup (LookupRegion); the engine's own second look for columns runs on this page as on any.
                 var crop = frame.Crop(bounds);
                 if (crop.Width < 64 || crop.Height < 36) continue;
                 if (!watcher.ShouldRecognize(ScreenFingerprint.Of(crop.Bgra, crop.Width, crop.Height, crop.Stride), DateTime.UtcNow)) continue;
+                waiting = null;
 
                 var language = context.Choices?.Language ?? s.ScreenLanguage;
                 var family = language == "ru" ? OcrModelFamily.Cyrillic : OcrModelFamily.CjkLatin;

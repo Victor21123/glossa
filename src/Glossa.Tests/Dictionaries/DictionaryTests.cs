@@ -115,6 +115,15 @@ public sealed class DictionaryTests : IDisposable
         Assert.Equal(SpanStyle.Label, DictMarkup.Parse(place.Body)[0].Spans[0].Style);
     }
 
+    [Theory]
+    [InlineData("t.dict.dz", false)]
+    [InlineData("T.IDX.GZ", false)]
+    [InlineData("t.syn.dz", false)]
+    [InlineData("t.dsl.dz", true)]
+    [InlineData("En-Ru.dz", true)]
+    public void A_packed_part_of_a_StarDict_is_not_taken_for_a_DSL(string file, bool dsl) =>
+        Assert.Equal(dsl, DictionaryImport.ImporterFor(file) is DslImporter);
+
     [Fact]
     public void StarDict_import_with_synonyms()
     {

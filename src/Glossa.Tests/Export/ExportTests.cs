@@ -100,6 +100,43 @@ public sealed class ExportTests : IDisposable
     }
 
     [Fact]
+    public void The_word_is_highlighted_as_its_sentence_has_it()
+    {
+        var w = new SavedWord
+        {
+            Language = "en", Word = "go", Context = "She went home.", ContextOffset = 4,
+            Contexts = [new WordContext { Surface = "went", Context = "She went home.", ContextOffset = 4 }],
+        };
+        var fields = AnkiNoteType.FieldValues(w, false, false, false);
+        Assert.Equal("She <b>went</b> home.", fields[Array.IndexOf(AnkiNoteType.Fields, "Context")]);
+    }
+
+    [Fact]
+    public async Task What_is_missing_on_this_pc_is_not_emptied_in_anki()
+    {
+        var (root, words) = Sample();
+        var fake = new FakeAnki(existingGlossaId: words[0].Id);
+        File.Delete(Path.Combine(root, words[0].ShotFile!));
+
+        async Task<JsonObject> Sync(AnkiExportOptions options)
+        {
+            fake.Requests.Clear();
+            await new AnkiConnectSync(new HttpClient(fake)).SyncAsync(root, [words[0]], [], options, null, CancellationToken.None);
+            return Assert.Single(fake.Requests, r => r["action"]!.GetValue<string>() == "updateNoteFields")
+                ["params"]!["note"]!["fields"]!.AsObject();
+        }
+
+        var kept = await Sync(new AnkiExportOptions(Audio: _ => null));
+        Assert.False(kept.ContainsKey("Image"));
+        Assert.False(kept.ContainsKey("Audio"));
+        Assert.True(kept.ContainsKey("Translation"));
+        // Unchecked on purpose, they are emptied as before.
+        var off = await Sync(new AnkiExportOptions(IncludeImages: false));
+        Assert.Equal("", off["Image"]!.GetValue<string>());
+        Assert.Equal("", off["Audio"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void Quizlet_and_csv_exports()
     {
         var (root, words) = Sample();
