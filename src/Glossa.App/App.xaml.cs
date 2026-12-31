@@ -130,14 +130,31 @@ public partial class App : Application
             ? (e.Args[selftestAt + 1], e.Args[selftestAt + 2],
                selftestAt + 3 < e.Args.Length && int.TryParse(e.Args[selftestAt + 3], out var n) ? n : 25)
             : null;
-        if (selftest is null && !StartSingleInstance()) return;
+        _updated = After(e.Args, UpdateJob.Updated);
+        var undone = After(e.Args, UpdateJob.Failed);
+        if (selftest is null && !StartSingleInstance(byInstaller: _updated is not null || undone is not null)) return;
 
         Directory.CreateDirectory(DataPaths.Root);
         var log = _log = new FileLogger(DataPaths.Logs);
-        DispatcherUnhandledException += (_, ev) => { log.Error("UI unhandled", ev.Exception); ev.Handled = true; };
+        DispatcherUnhandledException += (_, ev) =>
+        {
+            log.Error("UI unhandled", ev.Exception);
+            // A new version that cannot get through its first start ends, so that the old one comes back (UpdateJob.Run).
+            if (_updated is not null && !_started) Environment.Exit(1);
+            ev.Handled = true;
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, ev) => log.Error("Unhandled", ev.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, ev) => { log.Error("Task unhandled", ev.Exception); ev.SetObserved(); };
         log.Info("Glossa starting");
+        if (selftest is null && _updated is null
+            && !Setup.UpdateApply.Settle(DataPaths.Root, Setup.AppUpdater.Work, Setup.AppUpdater.Program, undone is not null, log, out var blocked))
+        {
+            if (blocked)
+                MessageBox.Show("Обновление не встало, а словарь занят другой программой, и вернуть его пока нельзя.\nПерезагрузи компьютер и открой Glossa снова.",
+                    "Glossa", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
 
         _store = new SettingsStore(DataPaths.Settings);
         _settings = _store.Load();
@@ -311,6 +328,8 @@ public partial class App : Application
         StartUpdateCheck(log);
         if (!_hotkeys.Register(HotkeyLookup, _settings.Hotkey))
             ShowBalloon(NoticeKind.Nothing, null, 5000, "Glossa", $"Не удалось занять {_settings.Hotkey} - клавиша занята другой программой. Смените её в настройках.", WinForms.ToolTipIcon.Warning);
+        else if (_updated is not null)
+            ShowBalloon(NoticeKind.Nothing, null, 5000, "Glossa", UpdateTexts.Updated(AppVersion.Current.ToString()), WinForms.ToolTipIcon.Info);
         else if (!firstRun) // the wizard says it itself, with a trial
             ShowBalloon(NoticeKind.Nothing, null, 3000, "Glossa", $"Наведите курсор на слово и нажмите {_settings.Hotkey}.", WinForms.ToolTipIcon.Info);
         if (_settings.WindowHotkey.Length > 0 && !_hotkeys.Register(HotkeyWindow, _settings.WindowHotkey))
@@ -356,12 +375,48 @@ public partial class App : Application
         };
 
         _ = Task.Run(() => Warm(log));
-
         // Started by hand: show the window (the wizard on a fresh install). Autostart passes --tray and stays quiet.
-        if (e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase)) return;
-        if (firstRun) ShowWizard();
-        else ShowMain();
+        if (!e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase))
+        {
+            if (firstRun) ShowWizard();
+            else ShowMain();
+        }
+        // Once the window has been drawn: a new version that cannot get that far is not up.
+        _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () => AfterUpdate(undone, log));
+#if DEBUG
+        if (Program.Copy.Length > 0 && e.Args.Contains("--update-now")) _ = UpdateNowAsync();
+#endif
     }
+
+    /// <summary>The update this start is the first one after (<see cref="UpdateJob.Updated"/>), and whether the start got through.</summary>
+    private string? _updated;
+    private bool _started;
+
+    /// <summary>
+    /// The start got through: tells the version that installed itself, or shows that it was put back, and clears what an
+    /// update left behind (later: the installer runs from there and is still ending).
+    /// </summary>
+    private void AfterUpdate(string? undone, ILog log)
+    {
+        _started = true;
+        if (_updated is { } id)
+        {
+            UpdateJob.Confirm(Setup.AppUpdater.Work, log); // from here on the user's words are this version's
+            Setup.UpdateApply.Signal(UpdateJob.UpSignalOf(id));
+        }
+        if (undone is not null) _services!.Updater!.WasUndone(undone);
+        if (UpdateJob.IsUnfinished(Setup.AppUpdater.Work)) return; // some old files are still held: the next start goes on
+        // An archive half downloaded for a version still waiting stays: «Обновить» goes on from it.
+        if (Directory.Exists(UpdateJob.PreviousProgram(Setup.AppUpdater.Program)) || (_updates?.Pending is null && Directory.Exists(Setup.AppUpdater.Work)))
+            _ = Task.Delay(TimeSpan.FromSeconds(15)).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
+            {
+                if (_services!.Updater!.Stage is not (Setup.UpdateStage.Idle or Setup.UpdateStage.Failed)) return; // a new one has begun there
+                if (!UpdateJob.CleanUp(Setup.AppUpdater.Program, Setup.AppUpdater.Work)) log.Warn("update: leftovers are still in use, they go at the next start");
+            }), TaskScheduler.Default);
+    }
+
+    /// <summary>The argument that follows <paramref name="name"/>.</summary>
+    private static string? After(string[] args, string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
     /// <summary>The first-run wizard on screen; while it is, every way to the main window brings it up instead.</summary>
     private Setup.SetupWizard? _wizard;
@@ -416,18 +471,27 @@ public partial class App : Application
     /// One Glossa per system: a second start brings the running one's window up and quits. tools\publish.ps1 signals
     /// Exit to close this copy cleanly before replacing its files.
     /// </summary>
-    private bool StartSingleInstance()
+    /// <param name="byInstaller">Started by an update's installer, which is still at work.</param>
+    private bool StartSingleInstance(bool byInstaller)
     {
-        _instance = new Mutex(true, @"Global\Glossa.SingleInstance", out var createdNew);
-        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Global\Glossa.Activate");
+        _instance = new Mutex(true, @"Global\Glossa.SingleInstance" + Program.Copy, out var createdNew);
+        if (createdNew && !byInstaller && Setup.UpdateApply.InProgress)
+        {
+            // Opened by hand while an update replaces the files: it opens Glossa itself in a moment.
+            Shutdown();
+            return false;
+        }
+        _activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Global\Glossa.Activate" + Program.Copy);
         if (!createdNew)
         {
             // Already running: bring its window up instead of starting twice.
             _activate.Set();
+            // Another one is up already, whichever way: there is nothing to go back from.
+            if (_updated is { } id) Setup.UpdateApply.Signal(UpdateJob.UpSignalOf(id));
             Shutdown();
             return false;
         }
-        _exit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Global\Glossa.Exit");
+        _exit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Global\Glossa.Exit" + Program.Copy);
         var signals = new WaitHandle[] { _activate, _exit };
         new Thread(() =>
         {
@@ -441,6 +505,36 @@ public partial class App : Application
         }) { IsBackground = true, Name = "Glossa activation" }.Start();
         return true;
     }
+
+#if DEBUG
+    /// <summary>
+    /// Checks of a whole update on a copy of the program beside the everyday one (<see cref="Program.Copy"/>, no tray notices):
+    /// GLOSSA_UPDATES is the address that answers instead of GitHub, --update-now presses «Обновить» and «Перезапустить».
+    /// Not in a release build.
+    /// </summary>
+    private sealed class Elsewhere(string address) : DelegatingHandler(new SocketsHttpHandler { UseProxy = false })
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            request.RequestUri = new Uri(address + request.RequestUri!.AbsolutePath);
+            return base.SendAsync(request, ct);
+        }
+    }
+
+    private static HttpClient UpdateClient(HttpClient real) =>
+        Environment.GetEnvironmentVariable("GLOSSA_UPDATES") is { Length: > 0 } address ? new HttpClient(new Elsewhere(address)) : real;
+
+    private async Task UpdateNowAsync()
+    {
+        var updater = _services!.Updater!;
+        await _updates!.CheckNowAsync(CancellationToken.None);
+        if (_updates.Pending is not { } pending) return;
+        await updater.StartAsync(pending);
+        if (updater.Stage == Setup.UpdateStage.Ready) await updater.RestartAsync();
+    }
+#else
+    private static HttpClient UpdateClient(HttpClient real) => real;
+#endif
 
     /// <summary>What the AI runs on: models, mode, endpoints, engines. A change restarts it (unloads the model).</summary>
     private static string AiState(AppSettings s) =>
@@ -547,6 +641,11 @@ public partial class App : Application
             return;
         }
         if (_tray is null) return;
+        if (Program.Copy.Length > 0)
+        {
+            _log?.Info($"notice: {text}");
+            return;
+        }
         _notice.Show(kind, target, TimeSpan.FromMilliseconds(milliseconds));
         _tray.ShowBalloonTip(milliseconds, title, text, icon);
     }
@@ -554,7 +653,7 @@ public partial class App : Application
     /// <summary>
     /// The once-a-day look at GitHub for a newer version (Настройки -> Приложение -> Обновления). The first check waits a
     /// minute so the start and the first lookup are not slowed; the answer is applied on the UI thread; a newer
-    /// version gives one tray notice, a click opens its release page. Nothing is downloaded or installed.
+    /// version is offered in the window. It is downloaded and installed only by «Обновить» there (<see cref="Setup.AppUpdater"/>).
     /// </summary>
     private void StartUpdateCheck(ILog log)
     {
@@ -564,7 +663,11 @@ public partial class App : Application
         _updateProxied = UpdateChecker.CreateClient(useSystemProxy: true);
         _updateDirect = UpdateChecker.CreateClient(useSystemProxy: false);
         _updates = _services!.Updates = new UpdateService(() => _settings, () => _store!.Save(_settings),
-            new UpdateChecker(_updateProxied, _updateDirect), AppVersion.Current, log, post: work => Dispatcher.InvokeAsync(work).Task);
+            new UpdateChecker(UpdateClient(_updateProxied), UpdateClient(_updateDirect)), AppVersion.Current, log, post: work => Dispatcher.InvokeAsync(work).Task);
+        var updater = _services.Updater = new Setup.AppUpdater(new UpdateDownload(UpdateClient(_remoteHttp!), UpdateClient(_directHttp!)), AppVersion.Current, log,
+            inFront: () => _main?.IsActive == true, windowOpen: () => _main?.IsVisible == true, Quit);
+        updater.Changed += () => _main?.ShowUpdater();
+        _services.OfferUpdate = OfferUpdate;
         // A newer version is told in the window, not the tray (the user, 2026-10-04): now if it is open, else when it opens.
         _updates.Announce += _ => _main?.TellUpdate();
         // The switch turned on: a due check runs now, not at the next hourly wake-up.
@@ -577,6 +680,14 @@ public partial class App : Application
         };
         log.Info($"Glossa {AppVersion.Current}, update check {(_settings.Updates.CheckForUpdates ? "on" : "off")}");
         _ = _updates.RunAsync(UpdateCheck.FirstCheckDelay, UpdateCheck.PollInterval, _updatesStop.Token);
+    }
+
+    /// <summary>«Обновить» in the settings and in the tray's menu: the window with the offer, or with the update already under way.</summary>
+    private void OfferUpdate()
+    {
+        if (_main is { IsVisible: true, WindowState: not WindowState.Minimized } main) main.Activate();
+        else ShowMain();
+        _main?.OfferUpdate(); // null while the wizard is open
     }
 
     /// <summary>
@@ -648,6 +759,15 @@ public partial class App : Application
             _main.Closed += (_, _) => _main = null;
         }
         _main.ShowTab(tab);
+#if DEBUG
+        if (Program.Copy.Length > 0) // a copy under check stays out of the way: on the leftmost monitor, without the focus
+        {
+            (_main.ShowActivated, _main.WindowStartupLocation) = (false, WindowStartupLocation.Manual);
+            (_main.Left, _main.Top) = (SystemParameters.VirtualScreenLeft + 60, SystemParameters.VirtualScreenTop + 60);
+            _main.Show();
+            return;
+        }
+#endif
         _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
@@ -715,7 +835,7 @@ public partial class App : Application
         var menu = new TrayMenu();
         menu.OpenRequested += () => ShowMain();
         menu.SettingsRequested += () => ShowMain(MainTab.Settings);
-        menu.UpdateRequested += () => _services!.OpenReleasePage(_updates?.Pending?.Url);
+        menu.UpdateRequested += OfferUpdate;
         menu.ExitRequested += Quit;
         menu.LookupToggled += SetLookup;
         menu.ModelToggled += ToggleModel;

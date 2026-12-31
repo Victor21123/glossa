@@ -236,10 +236,10 @@ internal static class CardSnapshots
         services.Companions = keeper;
         // «Обновления»: a newer version known from the last check. Snapshots never touch the network: the checker is a stub.
         settings.Updates.LastCheckUtc = DateTime.UtcNow.AddHours(-3);
-        settings.Updates.LatestVersion = "0.1.0";
-        settings.Updates.LatestUrl = Glossa.Core.Updates.UpdateCheck.ReleasesPage + "/tag/v0.1.0";
+        settings.Updates.LatestVersion = "0.2.0";
+        settings.Updates.LatestUrl = Glossa.Core.Updates.UpdateCheck.ReleasesPage + "/tag/v0.2.0";
         var knownUpdate = (settings.Updates.LastCheckUtc, settings.Updates.LatestVersion, settings.Updates.LatestUrl);
-        services.Updates = StubUpdates(settings, log, "v0.1.0");
+        services.Updates = StubUpdates(settings, log, "v0.2.0");
 
         // One lookup as the selftest measured it, and a load sample, so the settings panels show real shapes.
         services.SampleLoad = () => new Diagnostics.LoadSample(DateTime.Now, 520, 2700, 1, 1, 13100, 16311);
@@ -257,8 +257,22 @@ internal static class CardSnapshots
             var window = new MainWindow(services);
             SaveWindow(window, Path.Combine(folder, $"home-{themeName}.png"));
 #if DEBUG
-            window.SnapshotUpdate(new Glossa.Core.Updates.PendingUpdate("0.1.1", Glossa.Core.Updates.UpdateCheck.ReleasesPage + "/tag/v0.1.1"));
-            SaveWindow(window, Path.Combine(folder, $"update-{themeName}.png")); // the notice of a newer version
+            // «Обновить»: the offer and every stage after it.
+            var update = new Glossa.Core.Updates.PendingUpdate("0.2.0", Glossa.Core.Updates.UpdateCheck.ReleasesPage + "/tag/v0.2.0");
+            foreach (var (name, stage, progress, problem) in new (string, Setup.UpdateStage, Glossa.Core.Llm.ModelProgress?, Glossa.Core.Updates.UpdateProblem)[]
+            {
+                ("", Setup.UpdateStage.Idle, null, default),
+                ("-asking", Setup.UpdateStage.Downloading, null, default),
+                ("-downloading", Setup.UpdateStage.Downloading, new(11L << 20, 25L << 20, false), default),
+                ("-ready", Setup.UpdateStage.Ready, null, default),
+                ("-restarting", Setup.UpdateStage.Restarting, null, default),
+                ("-offline", Setup.UpdateStage.Failed, null, Glossa.Core.Updates.UpdateProblem.Offline),
+                ("-undone", Setup.UpdateStage.Failed, null, Glossa.Core.Updates.UpdateProblem.NotInstalled),
+            })
+            {
+                window.SnapshotUpdate(stage, update, progress, problem);
+                SaveWindow(window, Path.Combine(folder, $"update-{themeName}{name}.png"));
+            }
             window.CloseModal();
 #endif
             SaveWindow(window, Path.Combine(folder, $"home-{themeName}-min.png"), 1100, 700); // the smallest window
@@ -420,7 +434,7 @@ internal static class CardSnapshots
                 appWindow.Close();
             }
             (settings.Updates.LastCheckUtc, settings.Updates.LatestVersion, settings.Updates.LatestUrl) = knownUpdate;
-            services.Updates = StubUpdates(settings, log, "v0.1.0");
+            services.Updates = StubUpdates(settings, log, "v0.2.0");
             // Вызов и клавиши while a key is recorded (the keys held show as caps), then after a typing key was taken.
             window.SettingsPage.Show("keys");
             if (window.SettingsPage.Section("keys") is Settings.KeysSection keysSection)
@@ -580,7 +594,7 @@ internal static class CardSnapshots
             }
             var trayUpdate = new TrayMenu();
             trayUpdate.Fill(new TrayState("отвечает DeepSeek", "Alt+Q", true, "word", "auto",
-                UpdateItem: Glossa.Core.Updates.UpdateTexts.TrayItem("0.1.0")));
+                UpdateItem: Glossa.Core.Updates.UpdateTexts.TrayItem("0.2.0")));
             Save(trayUpdate, Path.Combine(folder, $"tray-{themeName}-update.png"));
             trayUpdate.Close();
         }

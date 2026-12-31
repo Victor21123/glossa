@@ -438,9 +438,9 @@ public class UpdateCheckTests
     [Fact]
     public void The_balloon_says_which_version_and_what_a_click_does()
     {
-        Assert.Equal("Вышла Glossa 0.1.0", UpdateTexts.BalloonTitle("0.1.0"));
-        Assert.Equal("Щёлкни, чтобы открыть страницу на GitHub", UpdateTexts.BalloonText);
-        Assert.Equal("Доступна 0.1.0 - открыть", UpdateTexts.TrayItem("0.1.0"));
+        Assert.Equal("Вышла Glossa 0.1.0", UpdateTexts.Title("0.1.0"));
+        Assert.Equal("Доступна 0.1.0 - обновить", UpdateTexts.TrayItem("0.1.0"));
+        Assert.Equal("Glossa обновлена до 0.1.0.", UpdateTexts.Updated("0.1.0"));
     }
 
     [Fact]
@@ -473,12 +473,13 @@ public class UpdateCheckTests
     {
         var texts = new List<string>
         {
-            UpdateTexts.BalloonTitle("0.1.0"), UpdateTexts.BalloonText, UpdateTexts.TrayItem("0.1.0"),
+            UpdateTexts.Title("0.1.0"), UpdateTexts.TrayItem("0.1.0"), UpdateTexts.Updated("0.1.0"),
             UpdateTexts.Summary(new UpdateSettings(), V003),
             UpdateTexts.Summary(new UpdateSettings { LastCheckUtc = Now, LatestVersion = "0.0.3" }, V003),
             UpdateTexts.For(UpdateOutcome.UpToDate(Release("v0.0.3"))), UpdateTexts.For(UpdateOutcome.Available(Release("v0.1.0"))),
         };
         texts.AddRange(Enum.GetValues<UpdateFailure>().Where(f => f != UpdateFailure.None).Select(f => UpdateTexts.For(UpdateOutcome.Failed(f))));
+        texts.AddRange(Enum.GetValues<UpdateProblem>().Select(UpdateTexts.For));
         foreach (var text in texts)
         {
             Assert.NotEmpty(text);

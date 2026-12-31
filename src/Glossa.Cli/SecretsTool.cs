@@ -3,12 +3,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Glossa.Core.Companions;
+using Glossa.Core.Updates;
 
 /// <summary>
 /// The author's companion secrets, kept outside the repository (GLOSSA_SECRETS, else ..\GlossaSecrets beside the
 /// clone, as Directory.Build.props finds it):
 ///   glossa-cli secrets init        three random keys (art, seal, fate) in keys.json, once; CompanionSecrets.g.cs
 ///   glossa-cli secrets word        the admin menu's secret word, typed twice unseen; only its PBKDF2 hash is kept
+///   glossa-cli secrets update-key  the key that signs updates (update-key.pem), once; prints its public half for UpdateKey.cs
 ///   glossa-cli companions pack [catalog]   assets\companions -> companions.pack, encrypted with the art key
 /// The keys are never replaced once made: a new seal key would turn every companion into a "forgery".
 /// </summary>
@@ -31,10 +33,67 @@ internal static class SecretsTool
                 return 0;
             case "word":
                 return Word(dir);
+            case "update-key":
+                return UpdateKeyPair(dir);
             default:
-                Console.WriteLine("usage: secrets init | secrets word");
+                Console.WriteLine("usage: secrets init | secrets word | secrets update-key");
                 return 1;
         }
+    }
+
+    private const string UpdateKeyFile = "update-key.pem";
+
+    /// <summary>
+    /// The pair that signs updates. Never made anew once it is there: every Glossa already out trusts only the first one.
+    /// Prints the public half, never the private.
+    /// </summary>
+    private static int UpdateKeyPair(string dir)
+    {
+        var path = Path.Combine(dir, UpdateKeyFile);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        if (File.Exists(path)) key.ImportFromPem(File.ReadAllText(path));
+        else
+        {
+            Directory.CreateDirectory(dir);
+            using var file = new StreamWriter(new FileStream(path, FileMode.CreateNew));
+            file.Write(key.ExportPkcs8PrivateKeyPem());
+        }
+        Console.WriteLine($"{path}: keep a copy of it, without it no Glossa takes an update by the button");
+        Console.WriteLine("public: " + Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
+        return 0;
+    }
+
+    /// <summary>
+    /// update-manifest &lt;version&gt; &lt;app.zip&gt; &lt;full.zip&gt;: the signed description of a release beside its archives
+    /// (tools\release.ps1). Read back with the key built into the app: a manifest that would be refused is never published.
+    /// </summary>
+    public static async Task<int> Manifest(string[] args)
+    {
+        if (args.Length != 4 || AppVersion.Parse(args[1])?.ToString() != args[1])
+        {
+            Console.WriteLine("usage: update-manifest <version> <app.zip> <full.zip>");
+            return 1;
+        }
+        var path = Path.Combine(Folder(), UpdateKeyFile);
+        if (!File.Exists(path))
+        {
+            Console.WriteLine("no key to sign with: run \"secrets update-key\"");
+            return 1;
+        }
+        using var key = ECDsa.Create();
+        key.ImportFromPem(File.ReadAllText(path));
+        async Task<UpdatePackage> Package(string zip) =>
+            new(Path.GetFileName(zip), new FileInfo(zip).Length, await Glossa.Core.Llm.ModelDownloader.HashAsync(zip, CancellationToken.None));
+        var text = new UpdateManifest(args[1], UpdateManifest.CurrentData, await Package(args[2]), await Package(args[3])).Sign(key);
+        if (UpdateManifest.Read(text, UpdateKey.Public) is not { } manifest)
+        {
+            Console.WriteLine("the manifest does not read back: the key is not the one in UpdateKey.cs, or the archives are misnamed");
+            return 1;
+        }
+        var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[2]))!, UpdateManifest.FileName(args[1]));
+        File.WriteAllText(file, text);
+        Console.WriteLine($"{file}: {manifest.App.File} {manifest.App.Size >> 20} MB, {manifest.Full.File} {manifest.Full.Size >> 20} MB, data {manifest.Data}, signed");
+        return 0;
     }
 
     /// <summary>The secret word: typed twice, never shown, never written - only a salted PBKDF2 hash goes to keys.json.</summary>

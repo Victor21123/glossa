@@ -11,8 +11,8 @@ namespace Glossa.Core.Updates;
 /// announced once per version (<see cref="Announce"/>); what was shown in the settings counts as told. One check runs at
 /// a time and a request that comes while one is running joins it. Every touch of the settings goes through
 /// <paramref name="post"/> (the app passes its UI thread), so the network thread never reads or writes them, and the
-/// events are raised there too. Time (the 24 hours, the waits) comes from <paramref name="time"/>. Nothing is downloaded
-/// or installed.
+/// events are raised there too. Time (the 24 hours, the waits) comes from <paramref name="time"/>. It only finds a
+/// version; «Обновить» downloads and installs it (<see cref="UpdateDownload"/>, <see cref="UpdateJob"/>).
 /// </summary>
 /// <param name="settings">The live settings.</param>
 /// <param name="save">Writes them to disk (called after an answer that changed them).</param>

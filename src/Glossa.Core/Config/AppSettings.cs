@@ -180,7 +180,7 @@ public sealed class AppSettings
 
 /// <summary>
 /// The update check (decided 2026-10-01): once a day Glossa asks GitHub for the latest release and tells when it is
-/// newer than the running one; nothing is downloaded or installed. Old settings files without the section load as defaults.
+/// newer than the running one; the user installs it with «Обновить». Old settings files without the section load as defaults.
 /// </summary>
 public sealed class UpdateSettings
 {

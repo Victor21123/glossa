@@ -20,6 +20,7 @@ public sealed class LlamaServerHost : IDisposable
     private readonly IntPtr _job;
     private readonly Dictionary<string, Instance> _running = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _closing = new();
 
     /// <param name="freeVramMb">Free video memory as the card reports it (NVML), -1 when unknown.</param>
     /// <param name="freeRamMb">Free RAM, -1 when unknown.</param>
@@ -72,6 +73,8 @@ public sealed class LlamaServerHost : IDisposable
     public async Task<LlmEndpoint> EnsureAsync(string role, string serverExe, string modelPath, int port, int ctxSize,
         IReadOnlyList<string> placement, CancellationToken ct)
     {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, _closing.Token);
+        ct = limit.Token;
         var key = modelPath + "|" + string.Join(' ', placement);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -296,6 +299,7 @@ public sealed class LlamaServerHost : IDisposable
 
     public void Dispose()
     {
+        _closing.Cancel(); // a model being loaded (minutes from a hard disk) would hold Glossa's end
         StopAll();
         _gate.Dispose();
     }

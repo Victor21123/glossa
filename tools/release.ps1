@@ -1,11 +1,15 @@
 <#
 .SYNOPSIS
-  Builds the portable archive for a GitHub release: Glossa-<version>-win-x64.zip.
+  Builds the three files of a GitHub release: the portable archive Glossa-<version>-win-x64.zip, and what the button
+  "Update" inside the app takes: Glossa-<version>-update.zip (the program alone) and Glossa-<version>-update.json
+  (their sizes and SHA-256, signed). Upload all three; without the last two a release can only be installed by hand.
 .DESCRIPTION
   The archive holds the Release build and a GlossaData folder beside Glossa.exe with what the app cannot download
   by itself yet: the OCR models, UniDic and CC-CEDICT. Glossa finds that folder and keeps all its data there.
   Dictionaries, level lists, the AI model and the llama.cpp engine are downloaded from inside the app.
   Needs the .NET 8 Desktop Runtime on the target PC.
+  If GlossaData changes (new OCR models, UniDic, CC-CEDICT), raise UpdateManifest.CurrentData first: older versions then
+  update with the whole archive. The signing key is update-key.pem in the secrets folder (glossa-cli secrets update-key).
   The version lives in one place, <Version> in Directory.Build.props, and the archive is named after it. -Version is
   optional: omitted, the props value is used; given and different, the script stops, so the archive name and the
   version the app reports (and compares with GitHub's latest release) can never disagree.
@@ -30,6 +34,7 @@ Write-Host "Version $Version"
 $out = Join-Path $root 'src\Glossa.App\bin\release'
 $app = Join-Path $out 'Glossa'
 $zip = Join-Path $out "Glossa-$Version-win-x64.zip"
+$small = Join-Path $out "Glossa-$Version-update.zip"
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 # The companions' art: packed and encrypted from the author's catalog into the secrets folder (outside the
@@ -46,6 +51,11 @@ if (Test-Path (Join-Path $secrets 'keys.json')) {
 Write-Host 'Building...'
 dotnet publish (Join-Path $root 'src\Glossa.App\Glossa.App.csproj') -c Release -o $app --nologo -v quiet
 if ($LASTEXITCODE) { throw "dotnet publish failed ($LASTEXITCODE)" }
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $app 'LICENSE.txt')
+
+# The program alone, before the data comes beside it.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($app, $small, [IO.Compression.CompressionLevel]::Optimal, $false)
 
 function Copy-Data([string]$from, [string]$to) {
     $src = Join-Path $Data $from
@@ -61,7 +71,6 @@ Copy-Data 'models\ocr\v6\ppocrv6_small_dict.txt' 'models\ocr\v6\ppocrv6_small_di
 Copy-Data 'dict\unidic-lite' 'dict\unidic-lite'
 Copy-Data 'dict\cedict_ts.u8' 'dict\cedict_ts.u8'
 
-Copy-Item (Join-Path $root 'LICENSE') (Join-Path $app 'LICENSE.txt')
 @'
 Data shipped in GlossaData:
 
@@ -74,6 +83,14 @@ Data shipped in GlossaData:
 '@ | Set-Content (Join-Path $app 'GlossaData\NOTICE.txt') -Encoding ASCII
 
 Write-Host 'Packing...'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
-Write-Host ('{0} ({1:N0} MB)' -f $zip, ((Get-Item $zip).Length / 1MB))
+foreach ($file in $zip, $small) { Write-Host ('{0} ({1:N0} MB)' -f $file, ((Get-Item $file).Length / 1MB)) }
+
+if (Test-Path (Join-Path $secrets 'update-key.pem')) {
+    Push-Location $root
+    try { dotnet run --project (Join-Path $root 'src\Glossa.Cli') -c Release -v quiet -- update-manifest $Version $small $zip }
+    finally { Pop-Location }
+    if ($LASTEXITCODE) { throw "update-manifest failed ($LASTEXITCODE)" }
+} else {
+    Write-Host 'No update-key.pem in the secrets folder: this release cannot be installed from inside the app.'
+}

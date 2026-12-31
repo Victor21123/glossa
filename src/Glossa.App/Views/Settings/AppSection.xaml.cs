@@ -92,7 +92,7 @@ public partial class AppSection : UserControl
                         $"остальное - в папке данных.";
     }
 
-    /// <summary>The line under «Новая версия»: the last answer of this run, else what the settings remember; «Открыть страницу» only while an update waits.</summary>
+    /// <summary>The line under «Новая версия»: the last answer of this run, else what the settings remember; «Обновить» only while an update waits.</summary>
     private void ShowUpdateState()
     {
         if (_services.Updates is not { } updates)
@@ -103,7 +103,7 @@ public partial class AppSection : UserControl
         var pending = updates.Pending is not null;
         UpdateStatus.Text = updates.Status ?? UpdateTexts.Summary(_services.Settings.Updates, updates.Current);
         UpdateStatus.FontWeight = pending ? FontWeights.SemiBold : FontWeights.Normal;
-        OpenRelease.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        InstallUpdate.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnCheckNow(object sender, RoutedEventArgs e)
@@ -126,16 +126,11 @@ public partial class AppSection : UserControl
             CheckNow.IsEnabled = true;
             ShowUpdateState();
         }
-        // A newer version found by the click: straight to its page (the user, 2026-10-04: "просто перекидывало туда").
-        if (outcome is { Status: Glossa.Core.Updates.UpdateStatus.Available } && updates.Pending is { } pending)
-        {
-            _services.Settings.Updates.SeenVersion = pending.Version; // seen: the window's notice does not come for it
-            _services.SaveSettings(_services.Settings);
-            _services.OpenReleasePage(pending.Url);
-        }
+        // A newer version found by the click is offered at once, with the daily check off and for a version put off too (the user, 2026-12-31).
+        if (outcome is { Status: Glossa.Core.Updates.UpdateStatus.Available }) _services.OfferUpdate?.Invoke();
     }
 
-    private void OnOpenRelease(object sender, RoutedEventArgs e) => _services.OpenReleasePage(_services.Updates?.Pending?.Url);
+    private void OnInstallUpdate(object sender, RoutedEventArgs e) => _services.OfferUpdate?.Invoke();
 
     private void OnOpenData(object sender, RoutedEventArgs e) => Process.Start("explorer.exe", DataPaths.Root);
 

@@ -76,15 +76,15 @@
 
                     <HeaderedContentControl Header="Сеть" Style="{StaticResource SettingRow}">
                         <TextBlock Style="{StaticResource Note}" FontSize="13.5"
-                                   Text="Словари скачиваются через системный прокси, при ошибке - напрямую. Кроме загрузок словарей, проверки обновлений на GitHub и своего API, если оно подключено, Glossa в интернет не ходит." />
+                                   Text="Словари скачиваются через системный прокси, при ошибке - напрямую. Кроме загрузок по кнопке, проверки обновлений на GitHub и своего API, если оно подключено, Glossa в интернет не ходит." />
                     </HeaderedContentControl>
 
-                    <!-- Decided 2026-10-01: Glossa only tells that a newer version is out; nothing is downloaded or installed. -->
+                    <!-- 2026-12-31: a newer version is downloaded and installed by «Обновить», never by itself. -->
                     <HeaderedContentControl x:Name="UpdateSwitchRow" Header="Проверять обновления" Tag="раз в сутки" Style="{StaticResource SettingRow}">
                         <StackPanel>
                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CheckForUpdates}" HorizontalAlignment="Left" />
                             <TextBlock Style="{StaticResource Note}" FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="Раз в сутки Glossa спрашивает у GitHub номер последней версии. GitHub при этом видит IP-адрес и версию Glossa, больше ничего не отправляется и не скачивается." />
+                                       Text="Раз в сутки Glossa спрашивает у GitHub номер последней версии. GitHub при этом видит IP-адрес и версию Glossa, больше ничего не отправляется. Если выключить, новую версию найдёт и предложит кнопка ниже. Без твоего согласия ничего не скачивается." />
                         </StackPanel>
                     </HeaderedContentControl>
 
@@ -92,7 +92,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="CheckNow" Content="Проверить сейчас" Click="OnCheckNow" />
-                                <Button x:Name="OpenRelease" Content="Открыть страницу" Margin="10,0,0,0" Click="OnOpenRelease" Visibility="Collapsed" />
+                                <Button x:Name="InstallUpdate" Content="Обновить" Margin="10,0,0,0" Click="OnInstallUpdate" Visibility="Collapsed" />
                             </StackPanel>
                             <TextBlock x:Name="UpdateStatus" Style="{StaticResource Note}" FontSize="13.5" Margin="0,10,0,0" TextWrapping="Wrap" />
                         </StackPanel>

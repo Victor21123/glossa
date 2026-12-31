@@ -186,6 +186,12 @@ public sealed class AppServices(
     /// </summary>
     public UpdateService? Updates { get; set; }
 
+    /// <summary>«Обновить» (null where <see cref="Updates"/> is).</summary>
+    public Setup.AppUpdater? Updater { get; set; }
+
+    /// <summary>Brings the window up with the update that waits, or the one under way.</summary>
+    public Action? OfferUpdate { get; set; }
+
     /// <summary>
     /// Opens a release page in the browser. The address is checked here, whoever it came from (a notice, the settings
     /// file): only a page of this repository's releases goes to the shell, anything else opens the releases page.

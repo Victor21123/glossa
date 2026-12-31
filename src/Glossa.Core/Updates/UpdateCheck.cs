@@ -32,8 +32,8 @@ public sealed record PendingUpdate(string Version, string Url);
 
 /// <summary>
 /// The rules of the update check, apart from the network and the screen: reading GitHub's answer, what counts as news,
-/// when to ask and when to tell, and which address may be opened. Decided 2026-10-01: Glossa only tells, it never
-/// downloads or installs; the answer comes from the one repository named here; prereleases and drafts are never news
+/// when to ask and when to tell, and which address may be opened. The check itself downloads nothing: a newer version is
+/// installed only by the button «Обновить» (2026-12-31, <see cref="UpdateDownload"/>); the answer comes from the one repository named here; prereleases and drafts are never news
 /// for a user of a stable build (a user of "0.1.0-beta" is offered the release 0.1.0 and later ones).
 /// </summary>
 public static partial class UpdateCheck
@@ -79,6 +79,9 @@ public static partial class UpdateCheck
 
     /// <summary>The release page of a tag, built here: <see cref="ReleasesPage"/>/tag/&lt;tag&gt;.</summary>
     public static string TagPage(string tag) => ReleasesPage + "/tag/" + tag;
+
+    /// <summary>The address of a release's file, built here from a version and a name this app made itself. The tag is always "v" + version.</summary>
+    public static string FileUrl(string version, string file) => $"{ReleasesPage}/download/v{version}/{file}";
 
     /// <summary>
     /// Reads the "latest release" JSON. Missing or oddly typed fields get defaults (name -> tag, flags -> false, date -> none);

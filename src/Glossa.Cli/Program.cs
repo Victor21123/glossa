@@ -260,6 +260,8 @@ switch (args[0])
     case "companions":
         // companions pack [catalog]   (assets\companions -> <secrets>\companions.pack, encrypted)
         return SecretsTool.Pack(args);
+    case "update-manifest":
+        return await SecretsTool.Manifest(args);
     default:
         Console.WriteLine("unknown command");
         return 1;

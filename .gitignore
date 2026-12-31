@@ -11,5 +11,6 @@ __pycache__/
 # Companion art and keys: only the encrypted pack ships, built outside the repository.
 assets/companions/
 GlossaSecrets/
+update-key.pem
 CompanionSecrets.g.cs
 companions.pack

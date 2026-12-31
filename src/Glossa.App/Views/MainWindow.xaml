@@ -684,21 +684,25 @@
         <Grid x:Name="ModalHost" Visibility="Collapsed">
             <Border Background="{DynamicResource Scrim}" MouseLeftButtonDown="OnCloseModal" />
 
-            <!-- Новая версия (2026-10-04: in the window, not the tray) -->
+            <!-- Новая версия (2026-10-04: in the window, not the tray; 2026-12-31: «Обновить»). DrawUpdate fills it for each stage. -->
             <Border x:Name="UpdateDialog" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14"
                     Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" Padding="30,24,30,24"
                     Visibility="Collapsed">
                 <StackPanel>
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="M6,6 L18,18 M18,6 L6,18" Click="OnCloseModal" ToolTip="Закрыть (Esc)" />
+                        <Button x:Name="UpdateClose" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="M6,6 L18,18 M18,6 L6,18" Click="OnUpdateLater" ToolTip="Закрыть" />
                         <TextBlock x:Name="UpdateTitle" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,12,0,0" FontSize="14"
-                               Text="Новая версия уже на GitHub. На странице - что нового и архив: закрой Glossa и распакуй его поверх папки программы, твои слова и настройки останутся." />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                        <Button Style="{StaticResource GhostButton}" Content="Позже" Click="OnCloseModal" Margin="0,0,8,0" />
-                        <Button Style="{StaticResource PrimaryButton}" Content="Открыть страницу" Click="OnUpdateOpen" />
+                    <TextBlock x:Name="UpdateNote" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,12,0,0" FontSize="14" />
+                    <StackPanel x:Name="UpdateProgress" Margin="0,18,0,0">
+                        <ProgressBar x:Name="UpdateBar" Maximum="1" />
+                        <TextBlock x:Name="UpdateSize" FontSize="13.5" Margin="0,8,0,0" />
                     </StackPanel>
+                    <DockPanel x:Name="UpdateButtons" Margin="0,20,0,0" LastChildFill="False">
+                        <Button x:Name="UpdatePage" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Click="OnUpdatePage" />
+                        <Button x:Name="UpdateGo" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="OnUpdateGo" Margin="8,0,0,0" />
+                        <Button x:Name="UpdateLater" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Click="OnUpdateLater" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
 

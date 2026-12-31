@@ -108,7 +108,7 @@ public sealed class ModelDownloader(HttpClient proxied, HttpClient direct)
         {
             await FetchAsync(proxied, url, size, part, progress, ct).ConfigureAwait(false);
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested)) // a proxy that hangs
         {
             await FetchAsync(direct, url, size, part, progress, ct).ConfigureAwait(false);
         }

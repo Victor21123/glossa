@@ -14,6 +14,7 @@ using Glossa.App.Theme;
 using Glossa.App.ViewModels;
 using Glossa.Core.Library;
 using Glossa.Core.Pictures;
+using Glossa.Core.Updates;
 using Microsoft.Win32;
 
 namespace Glossa.App.Views;
@@ -558,8 +559,12 @@ public partial class MainWindow : Window
 
     internal void CloseModal()
     {
-        // The notice closed any way (a button, Esc, the dimmed window) is seen: it does not come back for this version.
-        if (UpdateDialog.Visibility == Visibility.Visible) Seen();
+        if (UpdateDialog.Visibility == Visibility.Visible)
+        {
+            // Under way: a stray Esc or a click beside it does not stop a download, «Отмена» does.
+            if (_services.Updater is { Stage: Setup.UpdateStage.Downloading or Setup.UpdateStage.Restarting }) return;
+            Seen(); // closed any other way it is seen: it does not come back by itself for this version
+        }
         ModalHost.Visibility = Visibility.Collapsed;
         _pendingForCollection = [];
         PicturePicker.Stop();
@@ -576,32 +581,93 @@ public partial class MainWindow : Window
     /// </summary>
     public void TellUpdate()
     {
-        if (!IsVisible || ModalHost.Visibility == Visibility.Visible
-            || _services.Updates is not { } updates
-            || Glossa.Core.Updates.UpdateCheck.Unseen(_services.Settings.Updates, updates.Current) is not { } update)
-            return;
+        if (!IsVisible || ModalHost.Visibility == Visibility.Visible) return;
+        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle, Told: false } && !Outdated) ShowUpdater();
+        else if (_services.Updates is { } updates && UpdateCheck.Unseen(_services.Settings.Updates, updates.Current) is { } update) Offer(update);
+    }
+
+    /// <summary>
+    /// «Обновить» in the settings or the tray, «Проверить сейчас» with a newer version found: the offer again, also for a
+    /// version put off before and with the daily check switched off; or the update already under way.
+    /// </summary>
+    public void OfferUpdate()
+    {
+        if (ModalHost.Visibility == Visibility.Visible && UpdateDialog.Visibility != Visibility.Visible) return; // another dialog is being filled in
+        if (_services.Updater is { Stage: not Setup.UpdateStage.Idle } updater && !Outdated) DrawUpdate(updater.Stage, updater.Update!, updater.Progress, updater.Problem);
+        else if (_services.Updates?.Pending is { } pending) Offer(pending);
+    }
+
+    /// <summary>What the updater holds ready was put off, and a newer version has come out since: that one is offered.</summary>
+    private bool Outdated => _services.Updater is { Stage: Setup.UpdateStage.Ready or Setup.UpdateStage.Failed, Update: { } held }
+        && _services.Updates?.Pending is { } pending && pending.Version != held.Version;
+
+    /// <summary>The updater has moved on.</summary>
+    public void ShowUpdater()
+    {
+        if (_services.Updater is not { Update: { } update } updater) return;
+        if (UpdateDialog.Visibility != Visibility.Visible && (!IsVisible || ModalHost.Visibility == Visibility.Visible || updater.Told)) return;
+        if (updater.Stage != Setup.UpdateStage.Idle) DrawUpdate(updater.Stage, update, updater.Progress, updater.Problem);
+        else if (UpdateDialog.Visibility == Visibility.Visible) CloseModal(); // «Отмена»
+    }
+
+    private void Offer(PendingUpdate update) => DrawUpdate(Setup.UpdateStage.Idle, update, null, default);
+
+    /// <summary>The dialog at one stage; <see cref="Setup.UpdateStage.Idle"/> is the offer itself.</summary>
+    private void DrawUpdate(Setup.UpdateStage stage, PendingUpdate update, Glossa.Core.Llm.ModelProgress? progress, UpdateProblem problem)
+    {
         _update = update;
-        UpdateTitle.Text = $"Вышла Glossa {update.Version}";
+        var version = update.Version;
+        (UpdateTitle.Text, UpdateNote.Text) = stage switch
+        {
+            Setup.UpdateStage.Idle => (UpdateTexts.Title(version),
+                "Glossa скачает её, закроется и через несколько секунд откроется уже новой. Слова, настройки и модели останутся."),
+            Setup.UpdateStage.Downloading => ($"Скачивается Glossa {version}",
+                "Можно вернуться в игру: без тебя Glossa не перезапустится."),
+            Setup.UpdateStage.Ready => ($"Glossa {version} скачана", "Осталось перезапустить, это несколько секунд."),
+            Setup.UpdateStage.Restarting => ($"Glossa {version} ставится", "Glossa сейчас закроется и откроется снова."),
+            _ => ($"Glossa {version} не поставлена", UpdateTexts.For(problem)),
+        };
+        UpdateProgress.Visibility = stage == Setup.UpdateStage.Downloading ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBar.Value = progress is { Total: > 0 } p ? (double)p.Done / p.Total : 0;
+        UpdateSize.Text = progress switch
+        {
+            null => "Спрашиваю GitHub...",
+            { Verifying: true } => "Проверяю и распаковываю...",
+            { } q => $"{q.Done >> 20} из {q.Total >> 20} МБ",
+        };
+        UpdateButtons.Visibility = stage == Setup.UpdateStage.Restarting ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePage.Content = stage == Setup.UpdateStage.Failed ? "Открыть страницу" : "Что нового";
+        UpdatePage.Visibility = stage is Setup.UpdateStage.Idle or Setup.UpdateStage.Failed ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLater.Content = stage == Setup.UpdateStage.Downloading ? "Отмена" : "Позже";
+        UpdateClose.Visibility = stage is Setup.UpdateStage.Downloading or Setup.UpdateStage.Restarting ? Visibility.Collapsed : Visibility.Visible;
+        UpdateGo.Content = stage switch { Setup.UpdateStage.Idle => "Обновить", Setup.UpdateStage.Ready => "Перезапустить", _ => "Повторить" };
+        UpdateGo.Visibility = stage == Setup.UpdateStage.Downloading ? Visibility.Collapsed : Visibility.Visible;
         ShowModal(UpdateDialog);
     }
 
-    private Glossa.Core.Updates.PendingUpdate? _update;
+    private PendingUpdate? _update;
 
 #if DEBUG
     /// <summary>Snapshots (--render-main): the notice on a window that is drawn, not shown.</summary>
-    internal void SnapshotUpdate(Glossa.Core.Updates.PendingUpdate update)
-    {
-        _update = update;
-        UpdateTitle.Text = $"Вышла Glossa {update.Version}";
-        ShowModal(UpdateDialog);
-    }
+    internal void SnapshotUpdate(Setup.UpdateStage stage, PendingUpdate update, Glossa.Core.Llm.ModelProgress? progress = null, UpdateProblem problem = default) =>
+        DrawUpdate(stage, update, progress, problem);
 #endif
 
-    private void OnUpdateOpen(object sender, RoutedEventArgs e)
+    /// <summary>«Что нового»: the dialog stays, the page opens beside it.</summary>
+    private void OnUpdatePage(object sender, RoutedEventArgs e) => _services.OpenReleasePage(_update?.Url);
+
+    /// <summary>«Обновить», «Повторить», «Перезапустить».</summary>
+    private void OnUpdateGo(object sender, RoutedEventArgs e)
     {
-        var url = _update?.Url;
-        CloseModal();
-        _services.OpenReleasePage(url);
+        if (_services.Updater is not { } updater || _update is not { } update) return;
+        _ = updater.Stage == Setup.UpdateStage.Ready && updater.Update?.Version == update.Version ? updater.RestartAsync() : updater.StartAsync(update);
+    }
+
+    /// <summary>«Позже», «Отмена» and the cross.</summary>
+    private void OnUpdateLater(object sender, RoutedEventArgs e)
+    {
+        if (_services.Updater is { Stage: Setup.UpdateStage.Downloading } updater) updater.Cancel();
+        else CloseModal();
     }
 
     /// <summary>Told: the notice does not come again for this version (the settings line and the tray item stay).</summary>
@@ -610,6 +676,7 @@ public partial class MainWindow : Window
         if (_update is not { } update)
             return;
         _update = null;
+        _services.Updater?.Dismiss();
         _services.Settings.Updates.SeenVersion = update.Version;
         _services.SaveSettings(_services.Settings);
     }
