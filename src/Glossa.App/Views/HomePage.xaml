@@ -97,7 +97,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <!-- A line: the translation on a plate at it, as Glossa lays it over the game. -->
                             <Canvas ClipToBounds="True" IsHitTestVisible="False">
-                                <Border x:Name="Plate" CornerRadius="5" BorderThickness="1" Padding="14,8" Background="{DynamicResource Surface}"
+                                <Border x:Name="Plate" CornerRadius="4" BorderThickness="1" Padding="14,8" Background="{DynamicResource Surface}"
                                         BorderBrush="{DynamicResource Rule}" Visibility="Collapsed">
                                     <TextBlock x:Name="PlateText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 </Border>
@@ -248,7 +248,7 @@
                             <DockPanel>
                                 <Button x:Name="ChangeMode" DockPanel.Dock="Right" Content="Сменить режим" Style="{StaticResource LinkButton}"
                                         VerticalAlignment="Center" Margin="12,0,0,0" Tag="keys" Click="OnOpenSettings"
-                                        ToolTip='Слова не сохраняются и учёбы нет; переведённые реплики - в "Словаре". Вернуть слова и учёбу - "Словарь и учёба".' />
+                                        ToolTip='Вернуть слова и учёбу - "Словарь и учёба"' />
                                 <ContentControl x:Name="Keys" Focusable="False" VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <TextBlock x:Name="CallTitle" Style="{StaticResource BlockTitle}" VerticalAlignment="Center" />
                             </DockPanel>

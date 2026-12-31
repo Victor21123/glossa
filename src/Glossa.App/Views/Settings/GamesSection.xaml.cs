@@ -137,8 +137,8 @@ public partial class GamesSection : UserControl
             PauseItem.IsEnabled = !p.IsProtected;
             var general = _services.Settings.DuringLookup switch { "frame" => "остановить кадр", "pause" => "пауза игры", _ => "не трогать" };
             DuringNote.Text = p.IsProtected
-                ? $"В игре античит ({p.AntiCheat}) - пауза недоступна, вместо неё стоп-кадр. Стоп-кадр в игру не вмешивается."
-                : $"\"Как в общих\" - как в \"Вызове и клавишах\": сейчас \"{general}\".";
+                ? $"В игре античит ({p.AntiCheat}): вместо паузы - стоп-кадр."
+                : $"В общих настройках сейчас \"{general}\".";
 
             ShowWindow(p);
             if (p.AntiCheat is { } ac)
@@ -177,7 +177,7 @@ public partial class GamesSection : UserControl
         if (status is { } s)
         {
             WindowStatus.Style = (Style)FindResource(s.Style);
-            WindowStatus.Content = s.Text;
+            WindowStatus.Content = running is null ? s.Text + " (по последнему поиску)" : s.Text;
         }
         else
         {
@@ -191,13 +191,11 @@ public partial class GamesSection : UserControl
         var notes = new List<string>();
         if (mode == WindowMode.Exclusive)
             notes.Add(p.CardKnocksOut
-                ? "Включи в настройках игры \"Окно без рамки\" (Borderless) - или \"Карточка на другом мониторе\" в \"Вызове и клавишах\", если мониторов два."
-                : "Если карточка выбьет игру из полного экрана, Glossa заметит это при поиске и подскажет, что делать.");
-        notes.Add(p.IsProtected
-            ? "В игре с античитом окно не трогаем."
-            : "Для игр, которые умеют только окно с рамкой: Glossa снимет рамку и растянет окно при следующем поиске.");
-        notes.Add(running is null ? "Сейчас игра не запущена - показано по последнему поиску." : "Игра запущена сейчас.");
+                ? "Выбери в игре окно без рамки или включи \"Карточка на другом мониторе\" в \"Вызове и клавишах\"."
+                : "Если карточка выбьет игру из полного экрана, Glossa подскажет, что делать.");
+        if (p.IsProtected) notes.Add("В игре с античитом окно не трогаем.");
         WindowNote.Text = string.Join(" ", notes);
+        WindowNote.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Save()

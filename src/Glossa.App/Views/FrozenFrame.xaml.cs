@@ -182,7 +182,7 @@ public partial class FrozenFrame : Window
         text.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
         var plate = new Border
         {
-            CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(inset, 3, inset, 3),
+            CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Padding = new Thickness(inset, 3, inset, 3),
             Cursor = Cursors.Hand, ToolTip = "Щелчок - оригинал",
             Child = new Viewbox { Child = text, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top },

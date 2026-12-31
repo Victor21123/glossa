@@ -175,8 +175,8 @@ public partial class SetupWizard : Window
             {
                 var tick = new System.Windows.Shapes.Path
                 {
-                    Data = Geometry.Parse("M7,13 L11,16.5 L18.5,8.5"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round,
-                    StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                    Data = Geometry.Parse("M7,13 L11,16.5 L18.5,8.5"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Square,
+                    StrokeEndLineCap = PenLineCap.Square, StrokeLineJoin = PenLineJoin.Miter,
                 };
                 tick.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "InkSoft");
                 mark.Child = tick;
@@ -256,13 +256,12 @@ public partial class SetupWizard : Window
     {
         var missing = SetupPlan.Dictionaries(Languages).Where(i => !Installed(i)).ToList();
         LanguagesNote.Text = Languages.Count == 0
-            ? "Ничего не выбрано: словари не скачаются, карточку соберёт только модель ИИ. Словари можно скачать и позже: Настройки -> Словари."
+            ? "Без словарей карточку соберёт только модель ИИ. Скачать их можно и позже: Настройки -> Справочники."
             : missing.Count == 0
                 ? "Словари для этих языков уже есть."
                 : $"После \"Далее\" в фоне скачаются {string.Join(", ", missing.Where(i => !i.IsLevels).Select(ShortTitle))}"
                   + (missing.Any(i => i.IsLevels) ? " и уровни слов (CEFR, JLPT, HSK)" : "")
-                  + $", около {Megabytes(missing.Sum(i => i.DownloadMb))}. Ждать не нужно: каждый словарь подключится, как только скачается. "
-                  + "Сленг 18+ для японского и китайского - в Настройках -> Словари.";
+                  + $", около {Megabytes(missing.Sum(i => i.DownloadMb))}.";
         Tidy();
     }
 
@@ -311,11 +310,11 @@ public partial class SetupWizard : Window
         AdviceLine.Text = _advice.Profile is { } p
             ? $"Рекомендую {ProfileTile.Title(p)}: {_advice.Reason}."
             : Capital(_advice.Reason) + ".";
-        ModelTile(Model26b, "gemma26b", "Лучшая по тесту на 62 репликах (93%), без цензуры. Сама читает узорный текст.", "около 13 ГБ");
+        ModelTile(Model26b, "gemma26b", "Лучшая по тесту на 62 репликах (93%), без цензуры. Сама читает узорный шрифт.", "около 13 ГБ");
         ModelTile(Model12b, "gemma12b", "Та же точность (94%), вдвое меньше видеопамяти, но карточка медленнее.", "около 7 ГБ");
         ModelTile(ModelLight, "light", "Для слабых ПК: переводит проще и чаще ошибается (75%), без цензуры.", "около 3 ГБ");
         ModelNone.Content = Tile("Без модели", _advice.Profile is null,
-            "Карточку соберут словари: значения и чтение, без перевода под сцену. Своё API (OpenAI, DeepSeek и другие) можно подключить позже: Настройки -> ИИ и модели.",
+            "Карточку соберут словари, без перевода под сцену. Своё API можно подключить позже.",
             "ничего не скачивается, видеокарта не нужна", ok: null);
         var ai = _services.Settings.LocalAi;
         if (!_again) Choose(_advice.Profile);
@@ -395,7 +394,7 @@ public partial class SetupWizard : Window
         var warnings = new List<string>();
         if (_vramMb >= 0 && Rank(profile) > Rank(_advice.Profile))
             warnings.Add(string.Format(Russian,
-                "Видеопамяти {0:0} ГБ - этой модели мало: часть уйдёт на процессор, карточка будет дольше, а игра может притормаживать.",
+                "Видеопамяти {0:0} ГБ - этой модели мало: карточка будет дольше, игра может притормаживать.",
                 _vramMb / 1024.0));
         if (free >= 0 && free < total)
             warnings.Add(string.Format(Russian,
@@ -617,12 +616,12 @@ public partial class SetupWizard : Window
             && languages.All(l => SetupPlan.Dictionaries([l]).Where(i => !i.IsLevels).Any(Installed));
         TrialNote.Text = (modelReady, dictionariesReady) switch
         {
-            (true, true) => "Всё скачано: карточка будет полной. Первый поиск дольше остальных - модель загружается в видеопамять.",
-            (true, false) when languages.Count == 0 => "Модель готова. Первый поиск дольше остальных - она загружается в видеопамять.",
+            (true, true) => "Всё скачано. Первый поиск дольше остальных: загружается модель.",
+            (true, false) when languages.Count == 0 => "Модель готова. Первый поиск дольше остальных: она загружается.",
             (true, false) => "Модель готова, словари ещё качаются: перевод будет, значений из словарей пока нет.",
             (false, true) when !modelOn => "Словари готовы: карточка соберётся из них.",
             (false, true) => "Словари готовы, модель ещё качается: пока карточка без перевода под сцену.",
-            _ => "Пока ничего не скачалось - карточка будет почти пустой. Можно попробовать позже или закончить сейчас: загрузка продолжится.",
+            _ => "Пока ничего не скачалось, карточка будет почти пустой.",
         };
     }
 

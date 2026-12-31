@@ -907,7 +907,7 @@ public partial class HomePage : UserControl
         }
         if (id == _sceneId)
         {
-            var mark = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(9), Margin = new Thickness(-4), IsHitTestVisible = false };
+            var mark = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(8), Margin = new Thickness(-4), IsHitTestVisible = false };
             mark.SetResourceReference(Border.BorderBrushProperty, "Ink");
             picture.Children.Add(mark);
         }
@@ -1241,14 +1241,14 @@ public partial class HomePage : UserControl
 
     private static Border Frozen(string tip)
     {
-        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), ToolTip = tip, BorderThickness = new Thickness(1.5) };
+        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(2), ToolTip = tip, BorderThickness = new Thickness(1.5) };
         cell.SetResourceReference(Border.BorderBrushProperty, "Ink");
         return cell;
     }
 
     private static Border Cell(int level, string? tip)
     {
-        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(3), ToolTip = tip };
+        var cell = new Border { Height = 11, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(2), ToolTip = tip };
         if (level == 0) cell.SetResourceReference(Border.BackgroundProperty, "Well");
         else
         {

@@ -11,10 +11,10 @@
         <v:NullToCollapsedConverter x:Key="NullToCollapsed" />
         <v:FalseToVisibleConverter x:Key="FalseToVis" />
 
-        <Geometry x:Key="IconSpeaker">M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5 M18.5,5.5 A9,9 0 0 1 18.5,18.5</Geometry>
-        <Geometry x:Key="IconBookmark">M6,3 H18 V21 L12,17 L6,21 Z</Geometry>
-        <Geometry x:Key="IconClock">M4,13 A8,8 0 1 1 20,13 A8,8 0 1 1 4,13 Z M12,9 V13 L14.5,15.5 M9.5,2 H14.5</Geometry>
-        <Geometry x:Key="IconRight">M9,5 L16,12 L9,19</Geometry>
+        <Geometry x:Key="IconSpeaker">M3,9 H7 L13,4 V20 L7,15 H3 Z M17,9 V15 M21,6 V18</Geometry>
+        <Geometry x:Key="IconBookmark">M6,3 H18 V21 L12,16 L6,21 Z</Geometry>
+        <Geometry x:Key="IconClock">M4,13 A8,8 0 1 1 20,13 A8,8 0 1 1 4,13 Z M12,8 V13 H16 M9,2 H15</Geometry>
+        <Geometry x:Key="IconRight">M9,4 L17,12 L9,20</Geometry>
 
         <DropShadowEffect x:Key="CardShadow" BlurRadius="36" ShadowDepth="10" Direction="270" Opacity="1"
                           Color="{DynamicResource ShadowColor}" />
@@ -35,11 +35,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="7">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8">
                             <Viewbox Width="18" Height="18">
                                 <Canvas Width="24" Height="24">
                                     <Path Data="{TemplateBinding Tag}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                          StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                 </Canvas>
                             </Viewbox>
                         </Border>
@@ -60,11 +60,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="7">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8">
                             <Viewbox Width="18" Height="18">
                                 <Canvas Width="24" Height="24">
                                     <Path x:Name="Mark" Data="{StaticResource IconBookmark}" Stroke="{DynamicResource Muted}" StrokeThickness="1.8"
-                                          StrokeLineJoin="Round" />
+                                          StrokeLineJoin="Miter" />
                                 </Canvas>
                             </Viewbox>
                         </Border>
@@ -142,7 +142,7 @@
         <!-- Training mode stand-in for the translation. -->
         <Style x:Key="RevealHint" TargetType="Border">
             <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="10,5" />
             <Setter Property="Background" Value="{DynamicResource Well}" />
             <Setter Property="Visibility" Value="{Binding ShowTranslation, Converter={StaticResource FalseToVis}}" />
@@ -192,7 +192,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" Background="{DynamicResource Well}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
-                                CornerRadius="6" Padding="10,3,10,4">
+                                CornerRadius="4" Padding="10,3,10,4">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -253,7 +253,7 @@
     <Grid x:Name="Root" Margin="16,12,16,24">
         <!-- One-line notice instead of a card -->
         <Border Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}" MaxWidth="440" HorizontalAlignment="Left"
-                CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
+                CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
                 Padding="16,11" Effect="{StaticResource CardShadow}">
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
         </Border>
@@ -282,7 +282,7 @@
             </Border>
 
             <!-- ============ Меньше: the translation is the headline ============ -->
-            <Border Width="{Binding LessWidth}" CornerRadius="14" Background="{DynamicResource Surface}" Padding="20,16,18,13"
+            <Border Width="{Binding LessWidth}" CornerRadius="12" Background="{DynamicResource Surface}" Padding="20,16,18,13"
                     Effect="{StaticResource CardShadow}" Visibility="{Binding IsLess, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <DockPanel>
@@ -328,7 +328,7 @@
             </Border>
 
             <!-- ============ Стандарт: everything about the word at once, dictionaries folded ============ -->
-            <Border Width="{Binding StandardWidth}" CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
+            <Border Width="{Binding StandardWidth}" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
                     Effect="{StaticResource CardShadow}" Visibility="{Binding IsStandard, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <Border Padding="22,17,20,12">
@@ -438,7 +438,7 @@
                         <ItemsControl ItemsSource="{Binding Dictionaries}" ItemTemplate="{StaticResource DictSection}" Margin="0,0,8,0" />
                     </ScrollViewer>
 
-                    <Border Background="{DynamicResource Band}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" CornerRadius="0,0,9,9"
+                    <Border Background="{DynamicResource Band}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11"
                             Padding="22,10" Visibility="{Binding Show[footer], Converter={StaticResource BoolToVis}}">
                         <DockPanel TextElement.FontSize="12.5" TextElement.Foreground="{DynamicResource Muted}">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -451,7 +451,7 @@
                                         <Viewbox Width="12" Height="12" Margin="0,0,5,0" VerticalAlignment="Center">
                                             <Canvas Width="24" Height="24">
                                                 <Path Data="{StaticResource IconClock}" Stroke="{DynamicResource Muted}" StrokeThickness="2"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                      StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                             </Canvas>
                                         </Viewbox>
                                         <TextBlock Text="{Binding Footer}" VerticalAlignment="Center" />
@@ -471,7 +471,7 @@
                                                          RenderTransformOrigin="0.5,0.5" Visibility="{Binding HasDictionaries, Converter={StaticResource BoolToVis}}">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconRight}" Stroke="{DynamicResource Muted}" StrokeThickness="2.8"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </StackPanel>
@@ -542,19 +542,19 @@
                                            FontFamily="{Binding WordFont}" Visibility="{Binding Show[line], Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding ContextTranslation, TargetNullValue='...'}" FontFamily="{DynamicResource SerifFont}" FontSize="15.5"
                                            LineHeight="22" TextWrapping="Wrap" Margin="0,6,0,12" Visibility="{Binding Show[lineTranslation], Converter={StaticResource BoolToVis}}" />
-                                <HeaderedContentControl Header="РАЗБОР" Style="{StaticResource SmallRow}"
+                                <HeaderedContentControl Header="Разбор" Style="{StaticResource SmallRow}"
                                                         Visibility="{Binding ShowComponents, Converter={StaticResource BoolToVis}}">
                                     <ItemsControl ItemsSource="{Binding Components}" ItemTemplate="{StaticResource ComponentItem}" ItemsPanel="{StaticResource WrapItems}" />
                                 </HeaderedContentControl>
-                                <HeaderedContentControl Header="ФОРМЫ" Style="{StaticResource SmallRow}"
+                                <HeaderedContentControl Header="Формы" Style="{StaticResource SmallRow}"
                                                         Visibility="{Binding ShownKeyForms, Converter={StaticResource NullToCollapsed}}">
                                     <TextBlock Text="{Binding KeyForms}" TextWrapping="Wrap" FontFamily="{Binding WordFont}" />
                                 </HeaderedContentControl>
-                                <HeaderedContentControl Header="СИНОНИМЫ" Style="{StaticResource SmallRow}"
+                                <HeaderedContentControl Header="Синонимы" Style="{StaticResource SmallRow}"
                                                         Visibility="{Binding ShownSynonyms, Converter={StaticResource NullToCollapsed}}">
                                     <TextBlock Text="{Binding Synonyms}" TextWrapping="Wrap" FontFamily="{Binding WordFont}" />
                                 </HeaderedContentControl>
-                                <HeaderedContentControl Header="СЛОВАРИ" Style="{StaticResource SmallRow}" Visibility="{Binding Show[dictionaries], Converter={StaticResource BoolToVis}}">
+                                <HeaderedContentControl Header="Словари" Style="{StaticResource SmallRow}" Visibility="{Binding Show[dictionaries], Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{Binding DictionaryMark, TargetNullValue=статьи нет}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource Muted}" />
                                 </HeaderedContentControl>
@@ -572,7 +572,7 @@
                                             <Viewbox Width="12" Height="12" Margin="0,0,5,0" VerticalAlignment="Center">
                                                 <Canvas Width="24" Height="24">
                                                     <Path Data="{StaticResource IconClock}" Stroke="{DynamicResource Muted}" StrokeThickness="2"
-                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                          StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                                 </Canvas>
                                             </Viewbox>
                                             <TextBlock Text="{Binding Footer}" VerticalAlignment="Center" />
@@ -592,7 +592,7 @@
                     </Border>
                 </Border>
                 <!-- The nameplate sits on the frame's top edge, above the border line (Plate On Top). -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20,0,0,0" CornerRadius="6" Background="{DynamicResource Plate}"
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="20,0,0,0" CornerRadius="4" Background="{DynamicResource Plate}"
                         Padding="14,4,14,6" MouseLeftButtonUp="OnCorrectClick">
                     <TextBlock Foreground="{DynamicResource PlateInk}">
                         <Run Text="{Binding Headword, Mode=OneWay}" FontFamily="{Binding PlateFont, Mode=OneWay}" FontSize="19" FontWeight="SemiBold" /><Run

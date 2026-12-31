@@ -20,77 +20,77 @@
                 <ColumnDefinition Width="*" MinWidth="340" />
             </Grid.ColumnDefinitions>
 
-            <Border Style="{StaticResource SettingRows}" VerticalAlignment="Top">
-                <StackPanel>
-                    <HeaderedContentControl Header="Голоса" Tag="голоса Windows, без интернета" Style="{StaticResource SettingRowTop}">
-                        <ItemsControl x:Name="VoiceList" ItemsSource="{Binding Voices}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource RuleSoft}" BorderThickness="0,0,0,1" MinHeight="54">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="34" />
-                                                <ColumnDefinition Width="130" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Code}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource Muted}"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" VerticalAlignment="Center" />
-                                            <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
-                                                <ComboBox Width="280" HorizontalAlignment="Left" ItemsSource="{Binding Choices}" SelectedValuePath="Id"
-                                                          SelectedValue="{Binding VoiceId}" Visibility="{Binding HasVoice, Converter={StaticResource BoolToVis}}" />
-                                                <ContentControl Content="голос не установлен" Style="{StaticResource WarnText}"
-                                                                Visibility="{Binding HasVoice, Converter={StaticResource FalseToVis}}" />
-                                            </Grid>
-                                            <Button Grid.Column="3" Content="Прослушать" Click="OnListen" VerticalAlignment="Center"
-                                                    IsEnabled="{Binding HasVoice}" />
+            <StackPanel VerticalAlignment="Top">
+                <HeaderedContentControl Header="Голоса" Tag="голоса Windows, без интернета" Style="{StaticResource SettingRowTop}">
+                    <ItemsControl x:Name="VoiceList" ItemsSource="{Binding Voices}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border MinHeight="48">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Code}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource Muted}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" VerticalAlignment="Center" />
+                                        <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
+                                            <ComboBox Width="280" HorizontalAlignment="Left" ItemsSource="{Binding Choices}" SelectedValuePath="Id"
+                                                      SelectedValue="{Binding VoiceId}" Visibility="{Binding HasVoice, Converter={StaticResource BoolToVis}}" />
+                                            <ContentControl Content="голос не установлен" Style="{StaticResource WarnText}"
+                                                            Visibility="{Binding HasVoice, Converter={StaticResource FalseToVis}}" />
                                         </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </HeaderedContentControl>
+                                        <Button Grid.Column="3" Content="Прослушать" Click="OnListen" VerticalAlignment="Center"
+                                                IsEnabled="{Binding HasVoice}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Скорость" Style="{StaticResource SettingRow}">
-                        <StackPanel Orientation="Horizontal">
-                            <Slider Width="280" Minimum="50" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding SpeechRate}"
-                                    VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding SpeechRateText}" FontSize="14" FontWeight="SemiBold" MinWidth="60" Margin="14,0,0,0"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </HeaderedContentControl>
+                <Border Style="{StaticResource GroupRule}" />
 
-                    <HeaderedContentControl Header="Громкость" Style="{StaticResource SettingRow}">
-                        <StackPanel Orientation="Horizontal">
-                            <Slider Width="280" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding SpeechVolume}"
-                                    VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding SpeechVolumeText}" FontSize="14" FontWeight="SemiBold" MinWidth="60" Margin="14,0,0,0"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </HeaderedContentControl>
+                <HeaderedContentControl Header="Скорость" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <Slider Width="280" Minimum="50" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding SpeechRate}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SpeechRateText}" FontSize="14" FontWeight="SemiBold" MinWidth="60" Margin="14,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Произносить сразу" Tag="когда открывается карточка" Style="{StaticResource SettingRow}">
-                        <DockPanel>
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoPlayAudio}" VerticalAlignment="Center" />
-                            <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                       Text="иначе - клавиша P или кнопка в карточке" />
-                        </DockPanel>
-                    </HeaderedContentControl>
+                <HeaderedContentControl Header="Громкость" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <Slider Width="280" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding SpeechVolume}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SpeechVolumeText}" FontSize="14" FontWeight="SemiBold" MinWidth="60" Margin="14,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Кэш звука" Tag="готовые записи слов; они же идут в Anki" Style="{StaticResource SettingRow}">
-                        <StackPanel Orientation="Horizontal">
-                            <ContentControl x:Name="CacheFolder" Style="{StaticResource PathBox}" MaxWidth="320" />
-                            <TextBlock x:Name="CacheSize" FontSize="14" VerticalAlignment="Center" Margin="14,0,0,0" />
-                            <Button Content="Очистить" Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OnClearCache" />
-                        </StackPanel>
-                    </HeaderedContentControl>
-                </StackPanel>
-            </Border>
+                <HeaderedContentControl Header="Произносить сразу" Tag="когда открывается карточка" Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoPlayAudio}" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   Text="иначе - клавиша P или кнопка в карточке" />
+                    </DockPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Header="Кэш звука" Tag="готовые записи слов; они же идут в Anki" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <ContentControl x:Name="CacheFolder" Style="{StaticResource PathBox}" MaxWidth="320" />
+                        <TextBlock x:Name="CacheSize" FontSize="14" VerticalAlignment="Center" Margin="14,0,0,0" />
+                        <Button Content="Очистить" Style="{StaticResource GhostButton}" Margin="10,0,0,0" Click="OnClearCache" />
+                    </StackPanel>
+                </HeaderedContentControl>
+            </StackPanel>
 
             <Border Grid.Column="2" Style="{StaticResource SidePanel}">
                 <StackPanel>
-                    <TextBlock Text="ПРОСЛУШАТЬ" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
+                    <TextBlock Text="Прослушать" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Width="38" Padding="0" Margin="8,0,0,0" Click="OnSay"
                                 ToolTip="Прослушать">
@@ -99,9 +99,9 @@
                         <TextBox x:Name="SayBox" Text="reconsider" theme:Hint.Text="слово или фраза" />
                     </DockPanel>
                     <TextBlock x:Name="SayNote" Style="{StaticResource Note}" Margin="0,8,0,0"
-                               Text="Язык определяется по тексту: латиница - английский, кана - японский, иероглифы без каны - китайский." />
+                               Text="Язык определяется по тексту; иероглифы без каны - китайский." />
                     <Border Height="1" Background="{DynamicResource Rule}" Margin="0,18" />
-                    <TextBlock Text="КАК ДОБАВИТЬ ГОЛОС" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
+                    <TextBlock Text="Как добавить голос" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
                     <TextBlock FontSize="14" LineHeight="21" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap">
                         1. Параметры Windows -> Время и язык -> Речь.<LineBreak />
                         2. "Добавить голоса": японский - Microsoft Haruka, китайский - Microsoft Huihui.<LineBreak />

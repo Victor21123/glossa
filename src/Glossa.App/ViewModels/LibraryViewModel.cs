@@ -70,10 +70,10 @@ public sealed class WordEntry : ObservableObject
         get
         {
             var d = LastSeenLocal.Date;
-            if (d == DateTime.Today) return "СЕГОДНЯ";
-            if (d == DateTime.Today.AddDays(-1)) return "ВЧЕРА";
+            if (d == DateTime.Today) return "Сегодня";
+            if (d == DateTime.Today.AddDays(-1)) return "Вчера";
             var format = d.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy";
-            return d.ToString(format, Ru).ToUpper(Ru);
+            return d.ToString(format, Ru);
         }
     }
 
@@ -463,7 +463,7 @@ public sealed class LibraryViewModel : ObservableObject
         var all = Items.ToList();
         var groups = new List<SidebarGroup>
         {
-            new("СЛОВАРЬ",
+            new("Словарь",
             [
                 new SidebarItem("all", "Все слова", all.Count, _ => true),
                 new SidebarItem("today", "Сегодня", all.Count(w => w.LastSeenLocal.Date == DateTime.Today), w => w.LastSeenLocal.Date == DateTime.Today),
@@ -478,13 +478,13 @@ public sealed class LibraryViewModel : ObservableObject
                 icon: c.IsSmart ? SidebarItem.SmartIcon : SidebarItem.ManualIcon);
         }).ToList();
         collections.Add(new SidebarItem("collection:new", "Новая коллекция", 0, _ => true, icon: SidebarItem.AddIcon));
-        groups.Add(new SidebarGroup("КОЛЛЕКЦИИ", collections));
+        groups.Add(new SidebarGroup("Коллекции", collections));
 
         var languages = all.GroupBy(w => w.Word.Language).OrderByDescending(g => g.Count())
             .Select(g => new SidebarItem("lang:" + g.Key, Languages.RussianName(g.Key) is { Length: > 0 } n ? Capitalize(n) : g.Key.ToUpperInvariant(),
                 g.Count(), w => w.Word.Language == g.Key, code: g.Key.ToUpperInvariant()))
             .ToList();
-        if (languages.Count > 1) groups.Add(new SidebarGroup("ЯЗЫКИ", languages));
+        if (languages.Count > 1) groups.Add(new SidebarGroup("Языки", languages));
 
         var games = all.SelectMany(w => w.Games.Select(g => (Game: g, Word: w))).GroupBy(x => x.Game)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).ToList();
@@ -500,7 +500,7 @@ public sealed class LibraryViewModel : ObservableObject
                     ? new SidebarItem("games:more", "Свернуть", 0, _ => true)
                     : new SidebarItem("games:more", $"Ещё {rest.Count} {Plural(rest.Count, "игра", "игры", "игр")}", rest.Sum(g => g.Count()), _ => true));
             }
-            groups.Add(new SidebarGroup("ИГРЫ", items));
+            groups.Add(new SidebarGroup("Игры", items));
         }
 
         Sidebar.Clear();

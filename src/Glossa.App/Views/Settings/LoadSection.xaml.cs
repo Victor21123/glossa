@@ -80,11 +80,11 @@ public partial class LoadSection : UserControl
         track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(from, GridUnitType.Star) });
         track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(to - from, total / 120.0), GridUnitType.Star) });
         track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, total - to), GridUnitType.Star) });
-        var back = new Border { CornerRadius = new CornerRadius(3) };
+        var back = new Border { CornerRadius = new CornerRadius(2) };
         back.SetResourceReference(Border.BackgroundProperty, "Band");
         Grid.SetColumnSpan(back, 3);
         track.Children.Add(back);
-        var bar = new Border { CornerRadius = new CornerRadius(3) };
+        var bar = new Border { CornerRadius = new CornerRadius(2) };
         bar.SetResourceReference(Border.BackgroundProperty, "Ink");
         Grid.SetColumn(bar, 1);
         track.Children.Add(bar);
@@ -107,8 +107,8 @@ public partial class LoadSection : UserControl
         _previous = now;
         var loaded = _services.Ai.Current?.Dictionary is { Endpoint.IsLocal: true };
         NowNote.Text = loaded
-            ? $"Модель загружена: Glossa {Megabytes(now.GlossaMb)}, llama-server {Megabytes(now.ServerMb)} памяти. Выгрузится без поисков по таймеру или когда игре не хватит видеопамяти."
-            : $"Модель выгружена. Glossa держит {Megabytes(now.GlossaMb)} памяти; видеопамять ИИ не занимает.";
+            ? $"Модель загружена: Glossa {Megabytes(now.GlossaMb)}, llama-server {Megabytes(now.ServerMb)} памяти."
+            : $"Модель выгружена, Glossa держит {Megabytes(now.GlossaMb)} памяти.";
     }
 
     private static string Megabytes(double mb) =>

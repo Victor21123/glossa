@@ -5,7 +5,7 @@
              PreviewKeyDown="OnPreviewKeyDown" PreviewDragOver="OnDragOver" PreviewDrop="OnDrop" AllowDrop="True">
     <!-- «Картинка значения» (STUDY_PLAN 11, decided 2026-09-28): six pictures from Wikipedia, Wikimedia Commons and
          Openverse, or the user's own (Ctrl+V, a file dropped or chosen). -->
-    <Border Width="760" CornerRadius="14" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
+    <Border Width="760" CornerRadius="12" Background="{DynamicResource Surface}"
             Padding="30,24,30,24">
         <StackPanel>
             <DockPanel>
@@ -17,7 +17,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock Text="ЧТО ИСКАТЬ" Style="{StaticResource Caption}" Margin="0,18,0,6" />
+            <TextBlock Text="Что искать" Style="{StaticResource Caption}" Margin="0,18,0,6" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Найти" Click="OnSearch" Margin="10,0,0,0" Padding="18,0" />
                 <TextBox x:Name="QueryBox" theme:Hint.Text="1-3 слова по-английски: fruit bat, baseball bat" KeyDown="OnQueryKeyDown" />
@@ -35,7 +35,7 @@
                         <Button Click="OnTile" Margin="0,0,12,12" Height="152" Cursor="Hand" IsEnabled="{Binding Ready}" ToolTip="{Binding Credit}">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" CornerRadius="9" Background="{DynamicResource Well}" BorderBrush="{DynamicResource Rule}" BorderThickness="1">
+                                    <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource Well}" BorderBrush="{DynamicResource Rule}" BorderThickness="1">
                                         <Grid>
                                             <!-- An image brush keeps the rounded corners (a clipped Image would not). -->
                                             <Border CornerRadius="8">
@@ -45,7 +45,7 @@
                                             </Border>
                                             <TextBlock Text="{Binding Note}" FontSize="12.5" Foreground="{DynamicResource Muted}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7" Padding="7,2,7,3" CornerRadius="5"
+                                            <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7" Padding="7,2,7,3" CornerRadius="4"
                                                     Background="{DynamicResource Surface}">
                                                 <TextBlock Text="{Binding Source}" FontSize="11.5" Foreground="{DynamicResource InkSoft}" />
                                             </Border>
@@ -66,8 +66,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Border Margin="0,6,0,0" Padding="16,10,10,10" CornerRadius="10" Background="{DynamicResource Band}" BorderBrush="{DynamicResource Rule}"
-                    BorderThickness="1">
+            <Border Margin="0,6,0,0" Padding="16,10,10,10" CornerRadius="8" Background="{DynamicResource Band}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button x:Name="RemoveButton" Style="{StaticResource GhostButton}" Content="Убрать картинку" Click="OnRemove" Margin="0,0,8,0" />

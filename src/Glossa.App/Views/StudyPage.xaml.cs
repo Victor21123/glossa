@@ -20,7 +20,7 @@ public partial class StudyPage : UserControl
 {
     private static readonly StudyClock Clock = StudyClock.Local;
     private static readonly int[] Sizes = [10, 20, 30, 50];
-    private const int RowsShown = 5;
+    private const int RowsShown = 6;
     private const string NoNewWords = "Новых слов нет: все слова словаря уже в учёбе.";
 
     private AppServices? _services;
@@ -210,12 +210,12 @@ public partial class StudyPage : UserControl
         ShowMore();
         Queues.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        PinnedTitle.Text = $"НЕ МОГУ ЗАПОМНИТЬ ({_plan.Pinned.Count})";
-        DueTitle.Text = $"ПО РАСПИСАНИЮ ({_plan.Due.Count})";
-        NewTitle.Text = $"НОВЫЕ ({_plan.New.Count} ИЗ {_plan.NewPerDay} В ДЕНЬ)";
-        Rows(PinnedRows, _plan.Pinned, now);
-        Rows(DueRows, _plan.Due, now);
-        Rows(NewRows, _plan.New, now);
+        PinnedTitle.Text = $"Не могу запомнить ({_plan.Pinned.Count})";
+        DueTitle.Text = $"По расписанию ({_plan.Due.Count})";
+        NewTitle.Text = $"Новые ({_plan.New.Count} из {_plan.NewPerDay} в день)";
+        Rows(PinnedGroup, PinnedRows, _plan.Pinned, now);
+        Rows(DueGroup, DueRows, _plan.Due, now);
+        Rows(NewGroup, NewRows, _plan.New, now);
         NewNote.Text = study.Limits().NewOrder switch
         {
             NewWordOrder.Recent => "Сначала те, что встретились недавно.",
@@ -266,8 +266,15 @@ public partial class StudyPage : UserControl
         return allStudied ? $"{text} {NoNewWords}" : text;
     }
 
-    private void Rows(Panel target, IReadOnlyList<SessionCard> cards, DateTime now)
+    /// <summary>A wide window has room for the words in two columns.</summary>
+    private void OnQueuesSized(object sender, SizeChangedEventArgs e)
     {
+        foreach (var rows in new[] { PinnedRows, DueRows, NewRows }) rows.Columns = e.NewSize.Width >= 1250 ? 2 : 1;
+    }
+
+    private void Rows(UIElement group, Panel target, IReadOnlyList<SessionCard> cards, DateTime now)
+    {
+        group.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         target.Children.Clear();
         foreach (var card in cards.Take(RowsShown))
         {
@@ -278,7 +285,7 @@ public partial class StudyPage : UserControl
             var word = new TextBlock
             {
                 Text = card.Word.Headword, FontSize = 15, FontWeight = FontWeights.SemiBold, FontFamily = UiFonts.For(card.Word.Language),
-                Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                MinWidth = 130, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
             };
             DockPanel.SetDock(word, Dock.Left);
             var translation = new TextBlock
@@ -286,18 +293,11 @@ public partial class StudyPage : UserControl
                 Text = card.Word.Translation, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
             };
             translation.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
-            var row = new Border
-            {
-                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(12, 9, 12, 10),
-                Margin = new Thickness(0, 0, 0, 6), Child = new DockPanel { Children = { right, word, translation } },
-            };
-            row.SetResourceReference(Border.BackgroundProperty, "Surface");
-            row.SetResourceReference(Border.BorderBrushProperty, "RuleSoft");
-            target.Children.Add(row);
+            target.Children.Add(new DockPanel { Height = 32, Margin = new Thickness(0, 0, 40, 0), Children = { right, word, translation } });
         }
         if (cards.Count > RowsShown)
         {
-            var more = new TextBlock { Text = $"и ещё {cards.Count - RowsShown}", FontSize = 12.5, Margin = new Thickness(4, 2, 4, 0) };
+            var more = new TextBlock { Text = $"и ещё {cards.Count - RowsShown}", FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, Height = 20 };
             more.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             target.Children.Add(more);
         }

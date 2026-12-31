@@ -855,7 +855,7 @@ public partial class MainWindow : Window
         if (SmartFields is null || FilterLookups.ItemsSource is null) return;
         SmartFields.Visibility = CollectionIsSmart ? Visibility.Visible : Visibility.Collapsed;
         CollectionKindNote.Text = CollectionIsSmart
-            ? "Слова попадают сами - по тому, что Glossa записала при поиске: игра, помета от ИИ, уровень, сколько раз искал. Интернет не нужен."
+            ? "Слова попадают сами: по игре, помете, уровню и числу поисков."
             : "Слова кладёшь сам: \"+ добавить\" у слова или правый клик по выделенным в списке.";
         if (CollectionIsSmart)
         {

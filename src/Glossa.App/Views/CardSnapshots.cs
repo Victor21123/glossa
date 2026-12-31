@@ -44,7 +44,7 @@ internal static class CardSnapshots
                 popup.Close();
 
                 var subtitle = new SubtitleOverlay();
-                subtitle.Preview("ПЕРЕВОД", "Я иду прямиком к той девке, у которой самая большая грудь.", 620);
+                subtitle.Preview("Перевод", "Я иду прямиком к той девке, у которой самая большая грудь.", 620);
                 Save(subtitle, Path.Combine(folder, $"{themeName}-subtitle.png"));
                 subtitle.Close();
             }
@@ -807,19 +807,19 @@ internal static class CardSnapshots
         return (rel, Box(0, "reconsider"), Box(1, "shit-stained"));
     }
 
-    /// <summary>A stand-in for a picture from the internet (the snapshots show no one else's work): shapes on a gradient.</summary>
+    /// <summary>A stand-in for a picture from the internet (the snapshots show no one else's work): flat shapes.</summary>
     private static byte[] SamplePicture(int seed)
     {
         const int w = 500, h = 360;
-        (uint From, uint To)[] hues = [(0x3d5a80, 0xee6c4d), (0x6d597a, 0xe56b6f), (0x2a9d8f, 0xe9c46a), (0x264653, 0xf4a261), (0x355070, 0xb56576), (0x1d3557, 0xa8dadc)];
+        (uint From, uint To)[] hues = [(0x3d5a80, 0xe9d8b4), (0x5b4a3c, 0xd9a679), (0x2a6f66, 0xe9c46a), (0x264653, 0xcfd8d3), (0x35503f, 0xb8c9a3), (0x1d3557, 0xa8dadc)];
         var (from, to) = hues[seed % hues.Length];
         static Color C(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(new LinearGradientBrush(C(from), C(to), 35), null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new SolidColorBrush(C(to)), null, new Rect(0, 0, w, h));
             dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x60, 0xff, 0xff, 0xff)), null, new Point(120 + 45 * (seed % 6), 140), 64, 64);
-            dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x90, 0x10, 0x10, 0x20)), null,
+            dc.DrawGeometry(new SolidColorBrush(C(from)), null,
                 Geometry.Parse("M0,290 L110,210 L220,262 L350,176 L500,250 L500,360 L0,360 Z"));
         }
         var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);

@@ -31,7 +31,7 @@
                                 <Viewbox Width="15" Height="15" Margin="0,0,10,0">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{DynamicResource IconExport}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.8"
-                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                     </Canvas>
                                 </Viewbox>
                                 <TextBlock Text="Выгрузить в CSV..." Foreground="{DynamicResource InkSoft}" />
@@ -77,7 +77,7 @@
                             <Viewbox Width="16" Height="16" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False">
                                 <Canvas Width="24" Height="24">
                                     <Path Data="{DynamicResource IconSearch}" Stroke="{DynamicResource Muted}" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                          StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                 </Canvas>
                             </Viewbox>
                         </Grid>
@@ -143,7 +143,7 @@
                                Visibility="{Binding NothingFound, Converter={StaticResource BoolToVis}}" />
                     <TextBlock x:Name="EmptyList" Style="{StaticResource Note}" Margin="28,24" FontSize="14" TextWrapping="Wrap"
                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
-                               Text='Цитат пока нет. В режиме "Только перевод" сюда попадает каждая переведённая реплика и зона, а в живом переводе - субтитр по Alt+S.' />
+                               Text='Цитат пока нет. Сюда попадают переводы из "Только перевод", а из живого перевода - по Alt+S.' />
                 </Grid>
             </DockPanel>
         </Border>
@@ -152,12 +152,12 @@
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding Selected}"
                       Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
             <StackPanel Margin="28,22,28,24">
-                <Border x:Name="FrameBox" Height="420" CornerRadius="10" Background="#FF1C1A18" ClipToBounds="True">
+                <Border x:Name="FrameBox" Height="420" CornerRadius="12" Background="#FF1C1A18" ClipToBounds="True">
                     <Grid>
                         <!-- The frame (1280 px) fills the panel, the line readable and in view above the chip. -->
-                        <v:GameShot x:Name="Shot" Fill="True" Below="58" Radius="10" />
+                        <v:GameShot x:Name="Shot" Fill="True" Below="58" Radius="12" />
                         <TextBlock x:Name="NoFrame" Text="Кадра нет" Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Border Background="{DynamicResource Surface}" CornerRadius="7" Height="30" Padding="12,0" Margin="14"
+                        <Border Background="{DynamicResource Surface}" CornerRadius="8" Height="30" Padding="12,0" Margin="14"
                                 HorizontalAlignment="Left" VerticalAlignment="Bottom">
                             <TextBlock Text="{Binding SeenText}" FontSize="13" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
                         </Border>

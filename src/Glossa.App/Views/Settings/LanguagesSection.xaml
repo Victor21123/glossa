@@ -16,53 +16,51 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel>
-                <Border Style="{StaticResource SettingRows}">
-                    <StackPanel>
-                        <HeaderedContentControl Header="Мой язык" Tag="сюда переводятся слова и реплики" Style="{StaticResource SettingRow}">
-                            <ComboBox Width="240" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding NativeLanguage}">
-                                <ComboBoxItem Content="Русский" Tag="ru" />
-                                <ComboBoxItem Content="Английский" Tag="en" />
-                            </ComboBox>
-                        </HeaderedContentControl>
+                <StackPanel>
+                    <HeaderedContentControl Header="Мой язык" Tag="сюда переводятся слова и реплики" Style="{StaticResource SettingRow}">
+                        <ComboBox Width="240" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding NativeLanguage}">
+                            <ComboBoxItem Content="Русский" Tag="ru" />
+                            <ComboBoxItem Content="Английский" Tag="en" />
+                        </ComboBox>
+                    </HeaderedContentControl>
 
-                        <HeaderedContentControl Header="Текст на экране" Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding ScreenLanguage}">
-                                    <ListBoxItem Content="Определять по тексту" Tag="auto" />
-                                    <ListBoxItem Content="Английский" Tag="en" />
-                                    <ListBoxItem Content="Японский" Tag="ja" />
-                                    <ListBoxItem Content="Китайский" Tag="zh" />
-                                    <ListBoxItem Content="Русский" Tag="ru" />
-                                </ListBox>
-                                <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                           Text="Если игра всегда на одном языке, выбери его: Glossa не будет гадать, и строка из одних иероглифов прочтётся правильно. Русский включает распознавание кириллицы." />
-                            </StackPanel>
-                        </HeaderedContentControl>
+                    <HeaderedContentControl Header="Текст на экране" Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding ScreenLanguage}">
+                                <ListBoxItem Content="Определять по тексту" Tag="auto" />
+                                <ListBoxItem Content="Английский" Tag="en" />
+                                <ListBoxItem Content="Японский" Tag="ja" />
+                                <ListBoxItem Content="Китайский" Tag="zh" />
+                                <ListBoxItem Content="Русский" Tag="ru" />
+                            </ListBox>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
+                                       Text='Если игра всегда на одном языке, выбери его; кириллицу Glossa читает только при "Русский".' />
+                        </StackPanel>
+                    </HeaderedContentControl>
 
-                        <HeaderedContentControl Header="Строка из одних иероглифов" Tag="когда язык определяется по тексту"
-                                                Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding PreferredCjk}">
-                                    <ListBoxItem Content="Китайский" Tag="zh" />
-                                    <ListBoxItem Content="Японский" Tag="ja" />
-                                </ListBox>
-                                <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
-                                           Text="В японской реплике почти всегда есть кана. Без неё Glossa читает строку как китайскую - поменяй для японской игры с короткими надписями." />
-                            </StackPanel>
-                        </HeaderedContentControl>
-                    </StackPanel>
-                </Border>
+                    <HeaderedContentControl Header="Строка из одних иероглифов" Tag="когда язык определяется по тексту"
+                                            Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding PreferredCjk}">
+                                <ListBoxItem Content="Китайский" Tag="zh" />
+                                <ListBoxItem Content="Японский" Tag="ja" />
+                            </ListBox>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0"
+                                       Text="Без каны японскую строку не отличить от китайской - она прочтётся на этом языке." />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                </StackPanel>
 
-                <TextBlock Text="ПО ЯЗЫКАМ" Style="{StaticResource SectionCaption}" Margin="0,26,0,12" />
+                <TextBlock Text="По языкам" Style="{StaticResource SectionCaption}" Margin="0,26,0,12" />
                 <UniformGrid x:Name="LanguageCards" Columns="3" Margin="0,0,-16,0" />
             </StackPanel>
 
             <Border Grid.Column="2" Style="{StaticResource SidePanel}">
                 <StackPanel>
-                    <TextBlock Text="РАСПОЗНАВАНИЕ И РАЗБОР" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
+                    <TextBlock Text="Распознавание и разбор" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
                     <StackPanel x:Name="Engines" />
                     <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0"
-                               Text="Всё работает без интернета: распознавание текста на экране, разбор японского на слова (UniDic) и китайского (CC-CEDICT)." />
+                               Text="Всё это работает без интернета." />
                 </StackPanel>
             </Border>
         </Grid>

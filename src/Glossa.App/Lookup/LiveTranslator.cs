@@ -49,12 +49,12 @@ public sealed class LiveTranslator(
         if (!controller.KeepQuote(shown.Frame, shown.Line.Box, shown.Line.Text, shown.Translation, shown.Language, shown.Context,
                 QuoteSource.Live))
             return;
-        _overlay?.SetCaption("СОХРАНЕНО В ЦИТАТЫ");
+        _overlay?.SetCaption("Сохранено в цитаты");
         var restore = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         restore.Tick += (_, _) =>
         {
             restore.Stop();
-            if (_shown == shown) _overlay?.SetCaption("ПЕРЕВОД");
+            if (_shown == shown) _overlay?.SetCaption("Перевод");
         };
         restore.Start();
     }
@@ -67,7 +67,7 @@ public sealed class LiveTranslator(
         var cts = _cts = new CancellationTokenSource();
         RunningChanged?.Invoke(true);
         var hint = new PixelRect(game.Bounds.Left + game.Bounds.Width * 0.1, game.Bounds.Bottom - 40, game.Bounds.Right - game.Bounds.Width * 0.1, game.Bounds.Bottom);
-        _overlay.ShowFor(hint, game.Bounds, "ЖИВОЙ ПЕРЕВОД", $"Включён. Новые реплики появятся здесь; {settings().Hotkey} - выключить.");
+        _overlay.ShowFor(hint, game.Bounds, "Живой перевод", $"Включён. Новые реплики появятся здесь; {settings().Hotkey} - выключить.");
         log.Info($"live translation on: {game.ExeName}");
         _ = Task.Run(() => LoopAsync(game, context, cjk, cts));
     }
@@ -165,7 +165,7 @@ public sealed class LiveTranslator(
 
                 var lang = Lang(line);
                 _shown = null; // a line still translating is not the one to keep
-                ui.Invoke(() => _overlay?.ShowFor(line.Box, bounds, "ПЕРЕВОД", "..."));
+                ui.Invoke(() => _overlay?.ShowFor(line.Box, bounds, "Перевод", "..."));
                 var (text, _) = await controller.TranslateTextAsync(line.Text, lang, Languages.TargetFor(lang, s.NativeLanguage),
                     context.Choices?.Ai, t => ui.BeginInvoke(() => _overlay?.SetText(t)), ct);
                 _ = ui.BeginInvoke(() => _overlay?.SetText(text));

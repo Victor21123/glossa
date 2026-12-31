@@ -83,7 +83,7 @@ public partial class StudySection : UserControl
         var bar = new Border
         {
             Height = Math.Max(3, 140.0 * count / top), VerticalAlignment = VerticalAlignment.Bottom,
-            CornerRadius = new CornerRadius(5, 5, 2, 2),
+            CornerRadius = new CornerRadius(2),
         };
         bar.SetResourceReference(Border.BackgroundProperty, today ? "Ink" : "Well");
         DockPanel.SetDock(bar, Dock.Bottom);

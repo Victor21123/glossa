@@ -9,13 +9,6 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style x:Key="QueueNote" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="LineHeight" Value="18" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-            <Setter Property="Margin" Value="4,6,4,0" />
-        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -24,7 +17,7 @@
             <StackPanel Margin="40,30,40,40">
                 <TextBlock Text="Учёба" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource SectionDescription}"
-                           Text="Слова из твоего словаря по расписанию повторений, как в Anki. Скачанные справочники сюда не попадают." />
+                           Text="Слова из твоего словаря по расписанию повторений, как в Anki." />
 
                 <!-- What the last session came to. -->
                 <Border x:Name="DoneBanner" Style="{StaticResource SidePanel}" Margin="0,22,0,0" Padding="24,16" Visibility="Collapsed">
@@ -45,8 +38,7 @@
                                        MaxWidth="260" Margin="0,8,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="СЕССИЯ НА СЕГОДНЯ" Style="{StaticResource SectionCaption}" />
-                            <TextBlock x:Name="SessionTitle" Style="{StaticResource Figure}" Margin="0,12,0,0" />
+                            <TextBlock x:Name="SessionTitle" Style="{StaticResource Figure}" />
                             <TextBlock x:Name="SessionCounts" FontSize="14.5" Foreground="{DynamicResource InkSoft}" Margin="0,10,0,0" TextWrapping="Wrap" />
                             <WrapPanel Margin="0,16,0,0">
                                 <ListBox x:Name="LanguageFilter" Style="{StaticResource Segmented}" SelectionChanged="OnFilter" Margin="0,0,12,6" />
@@ -57,29 +49,41 @@
                     </DockPanel>
                 </Border>
 
-                <Grid x:Name="Queues" Margin="0,28,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition /><ColumnDefinition Width="28" /><ColumnDefinition /><ColumnDefinition Width="28" /><ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock x:Name="PinnedTitle" Style="{StaticResource SectionCaption}" Margin="4,0,4,8" />
-                        <StackPanel x:Name="PinnedRows" />
-                        <TextBlock Style="{StaticResource QueueNote}"
-                                   Text="Идут в каждую сессию, пока не снимешь пометку. После 3 верных ответов в разные дни Glossa предложит её снять." />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                        <TextBlock x:Name="DueTitle" Style="{StaticResource SectionCaption}" Margin="4,0,4,8" />
-                        <StackPanel x:Name="DueRows" />
-                        <TextBlock Style="{StaticResource QueueNote}" Text="Первыми те, у которых срок наступил раньше." />
-                    </StackPanel>
-                    <StackPanel Grid.Column="4">
-                        <TextBlock x:Name="NewTitle" Style="{StaticResource SectionCaption}" Margin="4,0,4,8" />
-                        <StackPanel x:Name="NewRows" />
-                        <TextBlock x:Name="NewNote" Style="{StaticResource QueueNote}" />
-                    </StackPanel>
-                </Grid>
+                <!-- What is in the session: a queue is a name and its rule on the left, the words on the right. -->
+                <StackPanel x:Name="Queues" Margin="0,32,0,0" SizeChanged="OnQueuesSized">
+                    <Grid x:Name="PinnedGroup" Margin="0,0,0,26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" /><ColumnDefinition Width="32" /><ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,5,0,0">
+                            <TextBlock x:Name="PinnedTitle" Style="{StaticResource SectionCaption}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="В каждой сессии, пока не снимешь пометку." />
+                        </StackPanel>
+                        <UniformGrid Grid.Column="2" x:Name="PinnedRows" Margin="0,0,-40,0" VerticalAlignment="Top" />
+                    </Grid>
+                    <Grid x:Name="DueGroup" Margin="0,0,0,26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" /><ColumnDefinition Width="32" /><ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,5,0,0">
+                            <TextBlock x:Name="DueTitle" Style="{StaticResource SectionCaption}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="Сначала те, у которых срок наступил раньше." />
+                        </StackPanel>
+                        <UniformGrid Grid.Column="2" x:Name="DueRows" Margin="0,0,-40,0" VerticalAlignment="Top" />
+                    </Grid>
+                    <Grid x:Name="NewGroup" Margin="0,0,0,26">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" /><ColumnDefinition Width="32" /><ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,5,0,0">
+                            <TextBlock x:Name="NewTitle" Style="{StaticResource SectionCaption}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="NewNote" Style="{StaticResource Note}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <UniformGrid Grid.Column="2" x:Name="NewRows" Margin="0,0,-40,0" VerticalAlignment="Top" />
+                    </Grid>
+                </StackPanel>
 
-                <Border Height="1" Background="{DynamicResource Rule}" Margin="0,24,0,14" />
+                <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4,0,14" />
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" x:Name="ScheduleNote" FontSize="13.5" Foreground="{DynamicResource Muted}" />
                     <TextBlock x:Name="WeekLine" FontSize="13.5" Foreground="{DynamicResource Muted}" />
@@ -100,7 +104,7 @@
                     <ProgressBar x:Name="Progress" VerticalAlignment="Center" />
                 </DockPanel>
 
-                <Border Margin="0,18,0,0" CornerRadius="14" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Surface}">
+                <Border Margin="0,18,0,0" CornerRadius="12" Background="{DynamicResource Surface}">
                     <StackPanel>
                         <!-- A reverse card («Перевод -> слово») asks with the meaning: the translation and the scene; the frame, the word
                              and its line are the answer, shown on Space. -->
@@ -115,11 +119,11 @@
                             <Canvas x:Name="FrameCanvas">
                                 <Image x:Name="FrameImage" Stretch="Fill" />
                                 <!-- Over the game picture the ring is white with a dark edge in any theme, as on the still frame. -->
-                                <Rectangle x:Name="FrameHalo" RadiusX="6" RadiusY="6" StrokeThickness="5" />
-                                <Rectangle x:Name="FrameRing" RadiusX="5" RadiusY="5" StrokeThickness="2" />
+                                <Rectangle x:Name="FrameHalo" RadiusX="4" RadiusY="4" StrokeThickness="5" />
+                                <Rectangle x:Name="FrameRing" RadiusX="4" RadiusY="4" StrokeThickness="2" />
                             </Canvas>
                             <Border x:Name="GameChip" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Height="28" Padding="11,0"
-                                    CornerRadius="7" Background="{DynamicResource Surface}">
+                                    CornerRadius="8" Background="{DynamicResource Surface}">
                                 <TextBlock x:Name="GameText" FontSize="12.5" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
@@ -157,14 +161,14 @@
                                     <DockPanel>
                                         <Button x:Name="SpeakButton" DockPanel.Dock="Left" Margin="0,0,6,0" Padding="14,0" Click="OnSpeak" ToolTip="Произнести (P)">
                                             <StackPanel Orientation="Horizontal">
-                                                <Path Data="M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                <Path Data="M3,9 H7 L13,4 V20 L7,15 H3 Z M17,9 V15 M21,6 V18" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                       StrokeThickness="1.8" Width="15" Height="15" Stretch="Uniform" />
                                                 <TextBlock Text="P" Margin="6,0,0,0" />
                                             </StackPanel>
                                         </Button>
                                         <Button x:Name="PinButton" Click="OnPin">
                                             <StackPanel Orientation="Horizontal">
-                                                <Path Data="M9,4 H15 L14,10 L17,13 H7 L10,10 Z M12,16 V21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                <Path Data="M8,3 H16 L15,10 L18,14 H6 L9,10 Z M12,14 V21" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                       StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" />
                                                 <TextBlock x:Name="PinText" Margin="6,0,0,0" />
                                             </StackPanel>

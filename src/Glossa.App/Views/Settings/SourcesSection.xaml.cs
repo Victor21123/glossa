@@ -24,7 +24,7 @@ public partial class SourcesSection : UserControl
         EntryCounts.ItemsSource = new[] { 1, 2, 3, 4, 5 };
         foreach (var (name, description) in FormatList)
         {
-            var row = new Grid { Margin = new Thickness(0, 10, 0, 10) };
+            var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold });
@@ -32,9 +32,7 @@ public partial class SourcesSection : UserControl
             text.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
-            var line = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
-            line.SetResourceReference(Border.BorderBrushProperty, "RuleSoft");
-            Formats.Children.Add(line);
+            Formats.Children.Add(row);
         }
         _vm.PropertyChanged += (_, e) =>
         {

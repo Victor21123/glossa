@@ -18,15 +18,15 @@
         <v:NullToCollapsedConverter x:Key="NullToCollapsed" />
         <v:FalseToVisibleConverter x:Key="FalseToVis" />
 
-        <Geometry x:Key="IconSpeaker">M11,5 L6,9 H3 V15 H6 L11,19 Z M15.5,8.5 A5,5 0 0 1 15.5,15.5 M18.5,5.5 A9,9 0 0 1 18.5,18.5</Geometry>
-        <Geometry x:Key="IconPin">M9,4 H15 L14,10 L17,13 H7 L10,10 Z M12,16 V21</Geometry>
-        <Geometry x:Key="IconSearch">M11,4 A7,7 0 1 1 11,18 A7,7 0 1 1 11,4 Z M20,20 L16,16</Geometry>
-        <Geometry x:Key="IconPencil">M4,20 H8 L19,9 L15,5 L4,16 Z M14,6 L18,10</Geometry>
-        <Geometry x:Key="IconSync">M20,12 A8,8 0 1 1 17.7,6.4 M20,4 V9 H15</Geometry>
-        <Geometry x:Key="IconExport">M12,3 V15 M7,10 L12,15 L17,10 M4,20 H20</Geometry>
-        <Geometry x:Key="IconOpen">M15,3 H21 V9 M10,14 L21,3 M18,13 V19 A2,2 0 0 1 16,21 H5 A2,2 0 0 1 3,19 V8 A2,2 0 0 1 5,6 H11</Geometry>
-        <Geometry x:Key="IconLeft">M15,5 L8,12 L15,19</Geometry>
-        <Geometry x:Key="IconRight">M9,5 L16,12 L9,19</Geometry>
+        <Geometry x:Key="IconSpeaker">M3,9 H7 L13,4 V20 L7,15 H3 Z M17,9 V15 M21,6 V18</Geometry>
+        <Geometry x:Key="IconPin">M8,3 H16 L15,10 L18,14 H6 L9,10 Z M12,14 V21</Geometry>
+        <Geometry x:Key="IconSearch">M10,3 A7,7 0 1 1 10,17 A7,7 0 1 1 10,3 Z M15,15 L21,21</Geometry>
+        <Geometry x:Key="IconPencil">M4,20 V15 L15,4 L20,9 L9,20 Z M4,15 L9,20</Geometry>
+        <Geometry x:Key="IconSync">M3,9 H20 L15,4 M21,15 H4 L9,20</Geometry>
+        <Geometry x:Key="IconExport">M12,3 V14 M8,10 L12,14 L16,10 M4,13 V20 H20 V13</Geometry>
+        <Geometry x:Key="IconOpen">M3,5 H21 V19 H3 Z M3,16 L9,10 L14,15 L17,12 L21,16</Geometry>
+        <Geometry x:Key="IconLeft">M15,4 L7,12 L15,20</Geometry>
+        <Geometry x:Key="IconRight">M9,4 L17,12 L9,20</Geometry>
 
         <!-- Chip on top of the game frame -->
         <Style x:Key="FrameChip" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -49,7 +49,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Height="34" Padding="10,0">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Height="34" Padding="10,0">
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="12.5" Foreground="{DynamicResource Faint}"
                                            VerticalAlignment="Center" />
@@ -59,7 +59,7 @@
                                          Visibility="{Binding Icon, Converter={StaticResource NullToCollapsed}}">
                                     <Canvas Width="24" Height="24">
                                         <Path Data="{Binding Icon}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                              StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                              StrokeThickness="2" StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                     </Canvas>
                                 </Viewbox>
                                 <TextBlock x:Name="Name" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -118,8 +118,8 @@
                     <ControlTemplate TargetType="HeaderedContentControl">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="104" />
-                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="112" />
+                                <ColumnDefinition Width="14" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
@@ -128,14 +128,6 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-        </Style>
-
-        <Style x:Key="RegisterChip" TargetType="Border">
-            <Setter Property="CornerRadius" Value="999" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Danger}" />
-            <Setter Property="Padding" Value="8,0,9,1" />
-            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
         <DataTemplate x:Key="DictSection">
@@ -190,7 +182,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Учёба" VerticalAlignment="Center" />
                                 <!-- Cards for today, as in the mockup «Учёба». -->
-                                <Border x:Name="StudyBadge" CornerRadius="9" Padding="7,1,7,2" Margin="7,0,0,0" Background="{DynamicResource Well}"
+                                <Border x:Name="StudyBadge" CornerRadius="4" Padding="6,1,6,2" Margin="7,0,0,0" Background="{DynamicResource Well}"
                                         VerticalAlignment="Center" Visibility="Collapsed">
                                     <TextBlock x:Name="StudyCount" FontSize="12" FontWeight="SemiBold" />
                                 </Border>
@@ -227,7 +219,7 @@
                                                 <Viewbox Width="15" Height="15" Margin="0,0,10,0">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconSync}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.8"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock Text="Синхронизировать с Anki" Foreground="{DynamicResource InkSoft}" />
@@ -239,7 +231,7 @@
                                                 <Viewbox Width="15" Height="15" Margin="0,0,10,0">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconExport}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.8"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock Text="Экспорт..." Foreground="{DynamicResource InkSoft}" />
@@ -266,7 +258,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Viewbox Width="15" Height="15" Margin="0,0,8,0">
                                         <Canvas Width="24" Height="24">
-                                            <Path Data="M12,5 V19 M5,12 H19" Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            <Path Data="M12,5 V19 M5,12 H19" Stroke="{DynamicResource Ink}" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                         </Canvas>
                                     </Viewbox>
                                     <TextBlock Text="Добавить слово" FontSize="14" FontWeight="Medium" />
@@ -304,7 +296,7 @@
                                         <Viewbox Width="16" Height="16" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False">
                                             <Canvas Width="24" Height="24">
                                                 <Path Data="{StaticResource IconSearch}" Stroke="{DynamicResource Muted}" StrokeThickness="2"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                      StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                             </Canvas>
                                         </Viewbox>
                                     </Grid>
@@ -347,13 +339,11 @@
                                                                  ToolTip="Не могу запомнить">
                                                             <Canvas Width="24" Height="24">
                                                                 <Path Data="{StaticResource IconPin}" Stroke="{DynamicResource InkSoft}" StrokeThickness="2"
-                                                                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                                      StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                                             </Canvas>
                                                         </Viewbox>
-                                                        <Border Style="{StaticResource RegisterChip}" Margin="0,0,8,0"
-                                                                Visibility="{Binding Register, Converter={StaticResource NullToCollapsed}}">
-                                                            <TextBlock Text="{Binding Register}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Danger}" />
-                                                        </Border>
+                                                        <TextBlock Text="{Binding Register}" FontSize="12.5" Foreground="{DynamicResource Danger}" Margin="0,0,6,0"
+                                                                   VerticalAlignment="Center" Visibility="{Binding Register, Converter={StaticResource NullToCollapsed}}" />
                                                         <TextBlock Text="{Binding Level}" MinWidth="34" TextAlignment="Right" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
                                                     </StackPanel>
@@ -383,14 +373,14 @@
                                   PreviewKeyDown="OnDetailKeyDown" GotKeyboardFocus="OnDetailFocus"
                                   Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
                         <StackPanel Margin="28,22,28,24">
-                            <Border x:Name="FrameBorder" Height="520" CornerRadius="10" Background="#FF1C1A18" ClipToBounds="True">
+                            <Border x:Name="FrameBorder" Height="520" CornerRadius="12" Background="#FF1C1A18" ClipToBounds="True">
                                 <Grid>
                                     <!-- The frame fills the panel, the word readable and in view above the chips. -->
-                                    <v:GameShot x:Name="Shot" Fill="True" Below="58" Radius="10" />
+                                    <v:GameShot x:Name="Shot" Fill="True" Below="58" Radius="12" />
                                     <TextBlock x:Name="NoShot" Text="Кадра нет" Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                Visibility="Collapsed" />
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14">
-                                        <Border Background="{DynamicResource Surface}" CornerRadius="7" Height="30" Padding="12,0" Margin="0,0,8,0">
+                                        <Border Background="{DynamicResource Surface}" CornerRadius="8" Height="30" Padding="12,0" Margin="0,0,8,0">
                                             <TextBlock Text="{Binding SeenText}" FontSize="13" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Orientation="Horizontal" Visibility="{Binding HasManyContexts, Converter={StaticResource BoolToVis}}">
@@ -398,18 +388,18 @@
                                                 <Viewbox Width="13" Height="13">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconLeft}" Stroke="{DynamicResource InkSoft}" StrokeThickness="2.4"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Button>
-                                            <Border Background="{DynamicResource Surface}" CornerRadius="7" Height="30" Padding="12,0" Margin="0,0,8,0">
+                                            <Border Background="{DynamicResource Surface}" CornerRadius="8" Height="30" Padding="12,0" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding Pager}" FontSize="13" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
                                             </Border>
                                             <Button Style="{StaticResource FrameChip}" Padding="8,0" Click="OnNextContext" ToolTip="Следующая реплика">
                                                 <Viewbox Width="13" Height="13">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconRight}" Stroke="{DynamicResource InkSoft}" StrokeThickness="2.4"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Button>
@@ -419,7 +409,7 @@
                                                 <Viewbox Width="13" Height="13" Margin="0,0,6,0">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconOpen}" Stroke="{DynamicResource InkSoft}" StrokeThickness="2"
-                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                              StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock Text="Открыть кадр" />
@@ -451,9 +441,9 @@
                                                         <TextBox Style="{StaticResource SelectableText}" Text="{Binding Reading, Mode=OneWay}" AutomationProperties.Name="Чтение" FontFamily="{Binding WordFont}" FontSize="16" Foreground="{DynamicResource InkSoft}"
                                                                    VerticalAlignment="Center" Margin="0,4,14,0" Visibility="{Binding Reading, Converter={StaticResource NullToCollapsed}}" />
                                                         <TextBox Style="{StaticResource SelectableText}" Text="{Binding Meta, Mode=OneWay}" AutomationProperties.Name="Часть речи и уровень" FontSize="13.5" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,4,14,0" />
-                                                        <Border Style="{StaticResource RegisterChip}" Background="{DynamicResource DangerWash}" Margin="0,4,0,0"
+                                                        <Border VerticalAlignment="Center" Margin="0,4,0,0"
                                                                 Visibility="{Binding Register, Converter={StaticResource NullToCollapsed}}">
-                                                            <TextBox Style="{StaticResource SelectableText}" Text="{Binding Register, Mode=OneWay}" AutomationProperties.Name="Помета" TextWrapping="NoWrap" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Danger}" />
+                                                            <TextBox Style="{StaticResource SelectableText}" Text="{Binding Register, Mode=OneWay}" AutomationProperties.Name="Помета" TextWrapping="NoWrap" FontSize="13.5" Foreground="{DynamicResource Danger}" />
                                                         </Border>
                                                     </WrapPanel>
                                                 </StackPanel>
@@ -489,7 +479,7 @@
                                                         <Viewbox Width="14" Height="14" Margin="0,0,7,0">
                                                             <Canvas Width="24" Height="24">
                                                                 <Path Data="{StaticResource IconPin}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                                      StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                                      StrokeThickness="2" StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                                             </Canvas>
                                                         </Viewbox>
                                                         <TextBlock Text="Не могу запомнить" />
@@ -500,7 +490,7 @@
                                         </v:SideFlowPanel>
                                     </DockPanel>
 
-                                    <HeaderedContentControl Header="ПЕРЕВОД" Style="{StaticResource DetailRow}">
+                                    <HeaderedContentControl Header="Перевод" Style="{StaticResource DetailRow}">
                                         <Grid>
                                             <Border Visibility="{Binding IsViewing, Converter={StaticResource BoolToVis}}">
                                                 <TextBox x:Name="DetailTranslation" Style="{StaticResource SelectableText}" Text="{Binding Translation, Mode=OneWay}"
@@ -510,7 +500,7 @@
                                                      Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" theme:Hint.Text="перевод" />
                                         </Grid>
                                     </HeaderedContentControl>
-                                    <HeaderedContentControl Header="КОНТЕКСТ СЦЕНЫ" Style="{StaticResource DetailRow}">
+                                    <HeaderedContentControl Header="Контекст сцены" Style="{StaticResource DetailRow}">
                                         <Grid>
                                             <StackPanel Visibility="{Binding IsViewing, Converter={StaticResource BoolToVis}}">
                                                 <TextBox Style="{StaticResource SelectableText}" Text="{Binding HereTranslation, Mode=OneWay}" AutomationProperties.Name="Перевод в этой сцене" FontSize="15.5" FontWeight="SemiBold" Margin="0,0,0,3"
@@ -526,7 +516,7 @@
                                             </StackPanel>
                                         </Grid>
                                     </HeaderedContentControl>
-                                    <HeaderedContentControl Header="ЗНАЧЕНИЕ" Style="{StaticResource DetailRow}">
+                                    <HeaderedContentControl Header="Значение" Style="{StaticResource DetailRow}">
                                         <Grid>
                                             <StackPanel Visibility="{Binding IsViewing, Converter={StaticResource BoolToVis}}">
                                                 <TextBox Style="{StaticResource SelectableText}" Text="{Binding Definition, Mode=OneWay, TargetNullValue=-}" AutomationProperties.Name="Значение" FontSize="14.5" TextBlock.LineHeight="21"
@@ -543,7 +533,7 @@
                                         </Grid>
                                     </HeaderedContentControl>
                                     <!-- «Картинка значения»: works at once, in view and in edit alike (not part of Сохранить). -->
-                                    <HeaderedContentControl Header="КАРТИНКА" Style="{StaticResource DetailRow}"
+                                    <HeaderedContentControl Header="Картинка" Style="{StaticResource DetailRow}"
                                                             Visibility="{Binding DataContext.MeaningPicturesOn, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
                                         <StackPanel HorizontalAlignment="Left">
                                             <StackPanel Visibility="{Binding HasPicture, Converter={StaticResource BoolToVis}}">
@@ -559,7 +549,7 @@
                                             </Grid>
                                         </StackPanel>
                                     </HeaderedContentControl>
-                                    <HeaderedContentControl Header="РЕПЛИКА" Style="{StaticResource DetailRow}"
+                                    <HeaderedContentControl Header="Реплика" Style="{StaticResource DetailRow}"
                                                             Visibility="{Binding ContextText, Converter={StaticResource NullToCollapsed}}">
                                         <StackPanel>
                                             <RichTextBox x:Name="DetailContext" Style="{StaticResource SelectableDocument}" AutomationProperties.Name="Реплика" FontSize="14" Foreground="{DynamicResource Muted}"
@@ -574,7 +564,7 @@
                                             </Grid>
                                         </StackPanel>
                                     </HeaderedContentControl>
-                                    <HeaderedContentControl Header="СИНОНИМЫ" Style="{StaticResource DetailRow}">
+                                    <HeaderedContentControl Header="Синонимы" Style="{StaticResource DetailRow}">
                                         <Grid>
                                             <Border Visibility="{Binding IsViewing, Converter={StaticResource BoolToVis}}">
                                                 <TextBox Style="{StaticResource SelectableText}" Text="{Binding Synonyms, Mode=OneWay, TargetNullValue=-}"
@@ -585,7 +575,7 @@
                                                      Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" theme:Hint.Text="через запятую" />
                                         </Grid>
                                     </HeaderedContentControl>
-                                    <HeaderedContentControl Header="ОБЪЯСНЕНИЕ" Style="{StaticResource DetailRow}"
+                                    <HeaderedContentControl Header="Объяснение" Style="{StaticResource DetailRow}"
                                                             Visibility="{Binding Explanation, Converter={StaticResource NullToCollapsed}}">
                                         <TextBox Style="{StaticResource SelectableText}" Text="{Binding Explanation, Mode=OneWay}" AutomationProperties.Name="Объяснение" FontSize="14" TextBlock.LineHeight="21" Foreground="{DynamicResource InkSoft}" />
                                     </HeaderedContentControl>
@@ -598,15 +588,15 @@
                                                 <Viewbox Width="14" Height="14" Margin="0,0,7,0">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconPencil}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8"
-                                                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                              StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock Text="Изменить" />
                                             </StackPanel>
                                         </Button>
                                     </DockPanel>
-                                    <Border Margin="0,6,0,0" Padding="16,9,10,9" CornerRadius="10" Background="{DynamicResource Band}" BorderBrush="{DynamicResource Rule}"
-                                            BorderThickness="1" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
+                                    <Border Margin="0,6,0,0" Padding="16,9,10,9" CornerRadius="12" Background="{DynamicResource Band}"
+                                            Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                 <Button Content="Отмена (Esc)" Click="OnCancelEdit" Margin="0,0,8,0" />
@@ -616,7 +606,7 @@
                                                 <Viewbox Width="14" Height="14" Margin="0,0,8,0">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="{StaticResource IconPencil}" Stroke="{DynamicResource InkSoft}" StrokeThickness="1.8"
-                                                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                              StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock FontSize="13.5" Foreground="{DynamicResource InkSoft}">
@@ -629,14 +619,14 @@
 
                                 <!-- Right column -->
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="СПРАВОЧНИКИ" Style="{StaticResource SectionCaption}" Margin="0,4,0,8" />
+                                    <TextBlock Text="Справочники" Style="{StaticResource SectionCaption}" Margin="0,4,0,8" />
                                     <ItemsControl ItemsSource="{Binding DataContext.Articles, RelativeSource={RelativeSource AncestorType=Window}}"
                                                   ItemTemplate="{StaticResource DictSection}" />
                                     <TextBlock Text="В словарях статьи нет, перевод по контексту" Style="{StaticResource Note}" FontSize="13.5"
                                                Visibility="{Binding DataContext.HasArticles, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource FalseToVis}}" />
-                                    <TextBlock Text="ИСТОЧНИК" Style="{StaticResource SectionCaption}" Margin="0,22,0,6" />
+                                    <TextBlock Text="Источник" Style="{StaticResource SectionCaption}" Margin="0,22,0,6" />
                                     <TextBox Style="{StaticResource SelectableText}" Text="{Binding SourceText, Mode=OneWay}" AutomationProperties.Name="Источник" FontSize="13.5" Foreground="{DynamicResource InkSoft}" />
-                                    <TextBlock Text="КОЛЛЕКЦИИ" Style="{StaticResource SectionCaption}" Margin="0,22,0,8" />
+                                    <TextBlock Text="Коллекции" Style="{StaticResource SectionCaption}" Margin="0,22,0,8" />
                                     <WrapPanel>
                                         <ItemsControl ItemsSource="{Binding DataContext.SelectedCollections, RelativeSource={RelativeSource AncestorType=Window}}">
                                             <ItemsControl.ItemsPanel>
@@ -646,7 +636,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border CornerRadius="999" Background="{DynamicResource Well}" Padding="11,2,4,2" Margin="0,0,6,6">
+                                                    <Border Height="28" Margin="0,0,14,6">
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" />
                                                             <Button Style="{StaticResource IconButton}" Width="22" Height="22" MinHeight="22" BorderThickness="0"
@@ -685,8 +675,8 @@
             <Border Background="{DynamicResource Scrim}" MouseLeftButtonDown="OnCloseModal" />
 
             <!-- Новая версия (2026-10-04: in the window, not the tray; 2026-12-31: «Обновить»). DrawUpdate fills it for each stage. -->
-            <Border x:Name="UpdateDialog" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14"
-                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" Padding="30,24,30,24"
+            <Border x:Name="UpdateDialog" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12"
+                    Background="{DynamicResource Surface}" Padding="30,24,30,24"
                     Visibility="Collapsed">
                 <StackPanel>
                     <DockPanel>
@@ -710,15 +700,15 @@
             <v:PicturePicker x:Name="PicturePicker" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
 
             <!-- Новое слово -->
-            <Border x:Name="AddWordDialog" Width="760" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14"
-                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" Padding="30,24,30,24"
+            <Border x:Name="AddWordDialog" Width="760" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12"
+                    Background="{DynamicResource Surface}" Padding="30,24,30,24"
                     Visibility="Collapsed">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="M6,6 L18,18 M18,6 L6,18" Click="OnCloseModal" ToolTip="Закрыть (Esc)" />
                         <TextBlock Text="Новое слово" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="СЛОВО ИЛИ ФРАЗА" Style="{StaticResource Caption}" Margin="0,18,0,6" />
+                    <TextBlock Text="Слово или фраза" Style="{StaticResource Caption}" Margin="0,18,0,6" />
                     <DockPanel>
                         <ListBox x:Name="AddLanguage" DockPanel.Dock="Right" Style="{StaticResource Segmented}" Margin="12,0,0,0" VerticalAlignment="Center"
                                  SelectionChanged="OnAddWordChanged">
@@ -730,14 +720,14 @@
                         <TextBox x:Name="AddWordBox" FontSize="20" FontWeight="Bold" MinHeight="46" TextChanged="OnAddWordChanged"
                                  theme:Hint.Text="например, reconsider или 合体する" />
                     </DockPanel>
-                    <Border Background="{DynamicResource Band}" CornerRadius="10" Padding="14,12" Margin="0,14,0,0">
+                    <Border Background="{DynamicResource Band}" CornerRadius="8" Padding="14,12" Margin="0,14,0,0">
                         <StackPanel>
-                            <TextBlock Text="ИЗ СПРАВОЧНИКОВ, СРАЗУ" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                            <TextBlock Text="Из справочников, сразу" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                             <ItemsControl x:Name="AddPreview" ItemTemplate="{StaticResource DictSection}" />
                             <TextBlock x:Name="AddPreviewEmpty" Style="{StaticResource Note}" Text="Статей нет - перевод сделает ИИ." />
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="РЕПЛИКА, НЕОБЯЗАТЕЛЬНО" Style="{StaticResource Caption}" Margin="0,16,0,6" />
+                    <TextBlock Text="Реплика, необязательно" Style="{StaticResource Caption}" Margin="0,16,0,6" />
                     <TextBox x:Name="AddSentence" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" VerticalContentAlignment="Top"
                              theme:Hint.Text="Вставь фразу, где встретил слово, - перевод и контекст сцены будут точнее" />
                     <Grid Margin="0,16,0,0">
@@ -747,11 +737,11 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="ИГРА" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                            <TextBlock Text="Игра" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                             <TextBox x:Name="AddGame" theme:Hint.Text="необязательно" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="КОЛЛЕКЦИЯ" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                            <TextBlock Text="Коллекция" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                             <ComboBox x:Name="AddCollection" DisplayMemberPath="Name" MinHeight="38" />
                         </StackPanel>
                     </Grid>
@@ -767,17 +757,17 @@
             </Border>
 
             <!-- Коллекция -->
-            <Border x:Name="CollectionDialog" Width="640" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="14"
-                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1" Padding="30,24,30,24"
+            <Border x:Name="CollectionDialog" Width="640" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12"
+                    Background="{DynamicResource Surface}" Padding="30,24,30,24"
                     Visibility="Collapsed">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="M6,6 L18,18 M18,6 L6,18" Click="OnCloseModal" ToolTip="Закрыть (Esc)" />
                         <TextBlock x:Name="CollectionTitle" Text="Новая коллекция" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBlock Text="НАЗВАНИЕ" Style="{StaticResource Caption}" Margin="0,18,0,6" />
+                    <TextBlock Text="Название" Style="{StaticResource Caption}" Margin="0,18,0,6" />
                     <TextBox x:Name="CollectionName" theme:Hint.Text="например, К экзамену N3" TextChanged="OnCollectionChanged" />
-                    <TextBlock Text="ВИД" Style="{StaticResource Caption}" Margin="0,16,0,6" />
+                    <TextBlock Text="Вид" Style="{StaticResource Caption}" Margin="0,16,0,6" />
                     <ListBox x:Name="CollectionKind" Style="{StaticResource Segmented}" SelectionChanged="OnCollectionChanged">
                         <ListBoxItem Content="Ручная" IsSelected="True" />
                         <ListBoxItem Content="Умная" />
@@ -798,27 +788,27 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <StackPanel>
-                                <TextBlock Text="ИГРА" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Игра" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="FilterGame" MinHeight="38" SelectionChanged="OnCollectionChanged" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="ЯЗЫК" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Язык" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="FilterLanguage" MinHeight="38" SelectionChanged="OnCollectionChanged" />
                             </StackPanel>
                             <StackPanel Grid.Row="2">
-                                <TextBlock Text="ПОМЕТА" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Помета" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="FilterRegister" MinHeight="38" DisplayMemberPath="Name" SelectionChanged="OnCollectionChanged" />
                             </StackPanel>
                             <StackPanel Grid.Row="2" Grid.Column="2">
-                                <TextBlock Text="УРОВЕНЬ" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Уровень" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <TextBox x:Name="FilterLevel" theme:Hint.Text="любой; например, N3 или B2" TextChanged="OnCollectionChanged" />
                             </StackPanel>
                             <StackPanel Grid.Row="4">
-                                <TextBlock Text="ИСКАЛ НЕ МЕНЬШЕ" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Искал не меньше" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="FilterLookups" MinHeight="38" SelectionChanged="OnCollectionChanged" />
                             </StackPanel>
                             <StackPanel Grid.Row="4" Grid.Column="2">
-                                <TextBlock Text="КОГДА ВСТРЕТИЛ" Style="{StaticResource Caption}" Margin="0,0,0,6" />
+                                <TextBlock Text="Когда встретил" Style="{StaticResource Caption}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="FilterDays" MinHeight="38" SelectionChanged="OnCollectionChanged" />
                             </StackPanel>
                         </Grid>

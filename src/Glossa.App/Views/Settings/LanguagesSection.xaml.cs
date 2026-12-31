@@ -84,7 +84,7 @@ public partial class LanguagesSection : UserControl
         foreach (var (label, value) in lines)
         {
             var row = new Grid { Margin = new Thickness(0, 5, 0, 5) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var l = new TextBlock { Text = label, FontSize = 13.5 };
             l.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
@@ -96,23 +96,20 @@ public partial class LanguagesSection : UserControl
         }
         var card = new Border
         {
-            Padding = new Thickness(20, 18, 20, 14), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
+            Padding = new Thickness(20, 18, 20, 14), CornerRadius = new CornerRadius(12),
             Margin = new Thickness(0, 0, 16, 0), Child = body,
         };
         card.SetResourceReference(Border.BackgroundProperty, "Surface");
-        card.SetResourceReference(Border.BorderBrushProperty, "Rule");
         return card;
     }
 
     private FrameworkElement Line(string name, string state, bool ok)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 10, 0, 10) };
-        var line = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
-        line.SetResourceReference(Border.BorderBrushProperty, "RuleSoft");
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
         var badge = new ContentControl { Content = state, Style = (Style)FindResource(ok ? "OkText" : "WarnText"), FontSize = 13 };
         DockPanel.SetDock(badge, Dock.Right);
         row.Children.Add(badge);
         row.Children.Add(new TextBlock { Text = name, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) });
-        return line;
+        return row;
     }
 }

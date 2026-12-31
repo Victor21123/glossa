@@ -27,7 +27,7 @@
                                     <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
                                     <Ellipse x:Name="Fill" Fill="{DynamicResource Ink}" Visibility="Collapsed" />
                                     <Path x:Name="Tick" Data="M6.5,11.5 L9.8,14.6 L15.8,8" Stroke="{DynamicResource Page}" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" />
+                                          StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" Visibility="Collapsed" />
                                 </Grid>
                                 <ContentPresenter Margin="0,0,30,0" />
                             </Grid>
@@ -63,9 +63,9 @@
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
         <Style x:Key="Badge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Background" Value="{DynamicResource Well}" />
-            <Setter Property="Padding" Value="9,2,9,3" />
+            <Setter Property="Padding" Value="7,1,7,2" />
             <Setter Property="Margin" Value="10,0,0,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -109,10 +109,10 @@
                     Padding="22,28,20,22">
                 <DockPanel>
                     <StackPanel x:Name="DownloadsBlock" DockPanel.Dock="Bottom" Visibility="Collapsed">
-                        <TextBlock Text="СКАЧИВАЕТСЯ В ФОНЕ" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
+                        <TextBlock Text="Скачивается в фоне" Style="{StaticResource SectionCaption}" Margin="0,0,0,10" />
                         <StackPanel x:Name="DownloadList" />
                         <TextBlock Style="{StaticResource Note}" FontSize="12.5" Margin="0,6,0,0"
-                                   Text="Ждать не нужно: загрузка продолжится и после мастера, прогресс - на главной." />
+                                   Text="Загрузка продолжится и после мастера." />
                     </StackPanel>
                     <StackPanel x:Name="StepRail" />
                 </DockPanel>
@@ -142,7 +142,7 @@
                     <StackPanel Margin="44,30,44,22">
                         <TextBlock Text="На каких языках твои игры?" Style="{StaticResource StepTitle}" />
                         <TextBlock Style="{StaticResource StepLead}"
-                                   Text="Glossa скачает для них словари: карточка слова берёт из них значения, чтение и уровень. Можно выбрать несколько." />
+                                   Text="Glossa скачает для них словари. Можно выбрать несколько." />
                         <UniformGrid Columns="3">
                             <ToggleButton x:Name="LangEn" Style="{StaticResource ChoiceTile}" Margin="0,0,14,0" Click="OnLanguage" Tag="en">
                                 <StackPanel>
@@ -176,8 +176,8 @@
                     <StackPanel Margin="44,30,44,22">
                         <TextBlock Text="Модель ИИ" Style="{StaticResource StepTitle}" />
                         <TextBlock Style="{StaticResource StepLead}"
-                                   Text="Модель переводит слово под сцену и разбирает реплику. Работает на твоей видеокарте, без интернета и без подписки." />
-                        <Border Background="{DynamicResource Band}" CornerRadius="10" Padding="18,12" Margin="0,0,0,12">
+                                   Text="Переводит слово под сцену. Работает на твоей видеокарте, без интернета." />
+                        <Border Background="{DynamicResource Band}" CornerRadius="12" Padding="18,12" Margin="0,0,0,12">
                             <StackPanel>
                                 <TextBlock x:Name="GpuLine" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <TextBlock x:Name="AdviceLine" Style="{StaticResource Note}" FontSize="13.5" Margin="0,4,0,0" />
@@ -202,7 +202,7 @@
                             <StackPanel>
                                 <TextBlock x:Name="EyesTitle" FontSize="14.5" FontWeight="SemiBold" />
                                 <TextBlock Style="{StaticResource Note}" Margin="0,3,0,0" MaxWidth="720" HorizontalAlignment="Left"
-                                           Text="Читают надписи, которые обычное распознавание не берёт: рукописный и узорный шрифт, текст поверх картинки." />
+                                           Text="Читают то, что не берёт обычное распознавание: рукописный и узорный шрифт." />
                             </StackPanel>
                         </DockPanel>
                         <TextBlock x:Name="EngineNote" Style="{StaticResource Note}" Margin="0,10,0,0" />
@@ -215,7 +215,7 @@
                     <StackPanel Margin="44,30,44,22">
                         <TextBlock Text="Клавиша поиска" Style="{StaticResource StepTitle}" />
                         <TextBlock Style="{StaticResource StepLead}"
-                                   Text="Наведи курсор на слово в игре и нажми её - рядом откроется карточка слова. Игра при этом не сворачивается." />
+                                   Text="Наведи курсор на слово в игре и нажми её - рядом откроется карточка." />
                         <Border Background="{DynamicResource Band}" CornerRadius="12" Padding="26,24" HorizontalAlignment="Left" MinWidth="560">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
@@ -228,7 +228,7 @@
                             </StackPanel>
                         </Border>
                         <TextBlock Style="{StaticResource Note}" FontSize="13.5" LineHeight="20" Margin="0,18,0,0" MaxWidth="720" HorizontalAlignment="Left"
-                                   Text="Можно записать одну клавишу или сочетание, а ещё нажать боковую кнопку мыши. В играх Ctrl часто пропускает реплики, и игра успевает его заметить: для таких игр лучше одна клавиша, например F8. Занятое другой программой Glossa не примет и скажет об этом." />
+                                   Text="Одна клавиша, сочетание или боковая кнопка мыши; если игра проматывает реплики по Ctrl, возьми F8." />
                     </StackPanel>
                 </ScrollViewer>
 
@@ -239,7 +239,7 @@
                         <TextBlock x:Name="TrialLead" Style="{StaticResource StepLead}" Margin="0,10,0,18" />
                         <!-- The scene as wide as the page, its sky cut from the top: the dialogue box as large as it can be, so the
                              text reads as in a game. Painted as a brush (UniformToFill, bottom), set from code. -->
-                        <Border x:Name="TrialScene" CornerRadius="10" Height="430" />
+                        <Border x:Name="TrialScene" CornerRadius="12" Height="430" />
                         <TextBlock x:Name="TrialNote" Style="{StaticResource Note}" FontSize="13.5" Margin="0,14,0,0" />
                     </StackPanel>
                 </ScrollViewer>

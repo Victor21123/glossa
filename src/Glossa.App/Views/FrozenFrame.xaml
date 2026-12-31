@@ -13,7 +13,7 @@
         <Canvas x:Name="Known" IsHitTestVisible="False" />
         <Canvas x:Name="Marks" IsHitTestVisible="False">
             <!-- Over a game, not over Glossa: white with a dark halo reads on any scene, whatever the window theme. -->
-            <Border x:Name="Highlight" Visibility="Collapsed" BorderThickness="3" CornerRadius="5" BorderBrush="White">
+            <Border x:Name="Highlight" Visibility="Collapsed" BorderThickness="3" CornerRadius="4" BorderBrush="White">
                 <Border.Effect>
                     <DropShadowEffect Color="Black" BlurRadius="10" ShadowDepth="0" Opacity="0.9" />
                 </Border.Effect>
@@ -24,17 +24,17 @@
         <!-- Зона: the still dimmed, the rectangle being drawn left clear with a white edge. -->
         <Canvas x:Name="Selection" IsHitTestVisible="False" Visibility="Collapsed">
             <Path x:Name="Dim" Fill="#80000000" />
-            <Rectangle x:Name="SelectionBox" Stroke="White" StrokeThickness="2" RadiusX="3" RadiusY="3" Visibility="Collapsed">
+            <Rectangle x:Name="SelectionBox" Stroke="White" StrokeThickness="2" RadiusX="4" RadiusY="4" Visibility="Collapsed">
                 <Rectangle.Effect>
                     <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="0" Opacity="0.9" />
                 </Rectangle.Effect>
             </Rectangle>
         </Canvas>
         <Border x:Name="Hint" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0" Padding="16,9"
-                CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
+                CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}" BorderThickness="1"
                 IsHitTestVisible="False">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="СТОП-КАДР" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource Muted}"
+                <TextBlock Text="Стоп-кадр" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource Muted}"
                            VerticalAlignment="Center" Margin="0,0,14,0" />
                 <TextBlock x:Name="HintText" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
                 <TextBlock x:Name="KnownText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0"

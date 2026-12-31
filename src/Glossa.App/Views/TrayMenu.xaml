@@ -18,7 +18,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Height="36" Padding="10,0" CornerRadius="7" Background="Transparent">
+                        <Border x:Name="Bd" Height="36" Padding="10,0" CornerRadius="8" Background="Transparent">
                             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -42,7 +42,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Height="34" Padding="10,0" CornerRadius="7" Background="Transparent">
+                        <Border x:Name="Bd" Height="34" Padding="10,0" CornerRadius="8" Background="Transparent">
                             <DockPanel>
                                 <Grid Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
@@ -94,7 +94,7 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="0,5">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="0,5">
                                         <ContentPresenter HorizontalAlignment="Center" />
                                     </Border>
                                     <ControlTemplate.Triggers>

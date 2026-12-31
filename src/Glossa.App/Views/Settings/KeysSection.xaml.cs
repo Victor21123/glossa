@@ -54,16 +54,12 @@ public partial class KeysSection : UserControl
         PreviewMouseDown += (_, e) => _capture.Mouse(e);
         foreach (var (name, key) in CardKeyList)
         {
-            var row = new DockPanel { Height = 44, Margin = new Thickness(0, 0, 32, 0) };
-            var line = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
-            line.SetResourceReference(Border.BorderBrushProperty, "RuleSoft");
-            var caps = KeyCaps.Build(key, big: false);
-            DockPanel.SetDock(caps, Dock.Right);
-            row.Children.Add(caps);
+            var row = new DockPanel { Height = 38, Margin = new Thickness(0, 0, 32, 0) };
+            row.Children.Add(new Border { Width = 92, Child = KeyCaps.Build(key, big: false) });
             var label = new TextBlock { Text = name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
             row.Children.Add(label);
-            CardKeys.Children.Add(line);
+            CardKeys.Children.Add(row);
         }
         ShowHotkey();
         ShowPad();
@@ -237,9 +233,7 @@ public partial class KeysSection : UserControl
         LogEmpty.Visibility = recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var r in recent)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 10) };
-            var line = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
-            line.SetResourceReference(Border.BorderBrushProperty, "RuleSoft");
+            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
             var time = new TextBlock { Text = r.At.ToString("HH:mm:ss"), Width = 62, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
             time.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
             row.Children.Add(time);
@@ -258,7 +252,7 @@ public partial class KeysSection : UserControl
                 result = text;
             }
             row.Children.Add(result);
-            Log.Children.Add(line);
+            Log.Children.Add(row);
         }
     }
 }

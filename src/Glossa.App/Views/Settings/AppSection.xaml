@@ -17,99 +17,103 @@
                 <ColumnDefinition Width="*" MinWidth="340" />
             </Grid.ColumnDefinitions>
 
-            <Border Style="{StaticResource SettingRows}" VerticalAlignment="Top">
-                <StackPanel>
-                    <HeaderedContentControl Header="Тема окна" Tag="у карточки слова может быть своя" Style="{StaticResource SettingRow}">
-                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
-                            <ListBoxItem Content="Как в Windows" Tag="system" />
-                            <ListBoxItem Content="Тёмная" Tag="dark" />
-                            <ListBoxItem Content="Светлая" Tag="light" />
-                            <ListBoxItem Content="Диско" Tag="disco" />
-                        </ListBox>
-                    </HeaderedContentControl>
+            <StackPanel VerticalAlignment="Top">
+                <HeaderedContentControl Header="Тема окна" Tag="у карточки слова может быть своя" Style="{StaticResource SettingRow}">
+                    <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
+                        <ListBoxItem Content="Как в Windows" Tag="system" />
+                        <ListBoxItem Content="Тёмная" Tag="dark" />
+                        <ListBoxItem Content="Светлая" Tag="light" />
+                        <ListBoxItem Content="Диско" Tag="disco" />
+                    </ListBox>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Запуск" Style="{StaticResource SettingRow}">
-                        <CheckBox Content="Запускать вместе с Windows - сразу в трей" IsChecked="{Binding StartWithWindows}" />
-                    </HeaderedContentControl>
+                <HeaderedContentControl Header="Запуск" Style="{StaticResource SettingRow}">
+                    <CheckBox Content="Запускать вместе с Windows - сразу в трей" IsChecked="{Binding StartWithWindows}" />
+                </HeaderedContentControl>
 
-                    <!-- The first-run wizard again (P5): for one who skipped it, or to see it on a set-up PC. -->
-                    <HeaderedContentControl Header="Первая настройка" Tag="языки, модель, клавиша и проба" Style="{StaticResource SettingRow}">
-                        <Button Content="Пройти заново" HorizontalAlignment="Left" Click="OnOpenSetup" />
-                    </HeaderedContentControl>
+                <!-- The first-run wizard again (P5): for one who skipped it, or to see it on a set-up PC. -->
+                <HeaderedContentControl Header="Первая настройка" Tag="языки, модель, клавиша и проба" Style="{StaticResource SettingRow}">
+                    <Button Content="Пройти заново" HorizontalAlignment="Left" Click="OnOpenSetup" />
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header='Кнопка "Закрыть"' Style="{StaticResource SettingRow}">
-                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding CloseToTray}">
-                            <ListBoxItem Content="Сворачивает в трей">
-                                <ListBoxItem.Tag><sys:Boolean>True</sys:Boolean></ListBoxItem.Tag>
-                            </ListBoxItem>
-                            <ListBoxItem Content="Выходит из Glossa">
-                                <ListBoxItem.Tag><sys:Boolean>False</sys:Boolean></ListBoxItem.Tag>
-                            </ListBoxItem>
-                        </ListBox>
-                    </HeaderedContentControl>
+                <HeaderedContentControl Header='Кнопка "Закрыть"' Style="{StaticResource SettingRow}">
+                    <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding CloseToTray}">
+                        <ListBoxItem Content="Сворачивает в трей">
+                            <ListBoxItem.Tag><sys:Boolean>True</sys:Boolean></ListBoxItem.Tag>
+                        </ListBoxItem>
+                        <ListBoxItem Content="Выходит из Glossa">
+                            <ListBoxItem.Tag><sys:Boolean>False</sys:Boolean></ListBoxItem.Tag>
+                        </ListBoxItem>
+                    </ListBox>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Статистика на главной" Tag="серия дней, календарь, языки" Style="{StaticResource SettingRow}">
-                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HomeStats}" />
-                    </HeaderedContentControl>
+                <Border Style="{StaticResource GroupRule}" />
 
-                    <!-- One series for every mode (decided 2026-09-30): any action keeps the day, a full one is darker. -->
-                    <HeaderedContentControl Header="Полный день" Tag="для серии дней" Style="{StaticResource SettingRow}">
-                        <!-- A grid, not a horizontal stack: the note takes the rest of the row and wraps instead of running off its edge. -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox ItemsSource="{Binding Source={x:Static vm:SettingsViewModel.DayGoals}}" SelectedItem="{Binding DayGoal}"
-                                      Width="90" MinHeight="34" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource Note}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                                       Text="действий: поиск слова, ответ в учёбе или перевод реплики. Меньше - день всё равно держит серию, но светлее в календаре" />
-                        </Grid>
-                    </HeaderedContentControl>
+                <HeaderedContentControl Header="Статистика на главной" Tag="серия дней, календарь, языки" Style="{StaticResource SettingRow}">
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HomeStats}" />
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Папка данных" Tag="словарь, кадры, справочники" Style="{StaticResource SettingRow}">
+                <!-- One series for every mode (decided 2026-09-30): any action keeps the day, a full one is darker. -->
+                <HeaderedContentControl Header="Полный день" Tag="для серии дней" Style="{StaticResource SettingRow}">
+                    <!-- A grid, not a horizontal stack: the note takes the rest of the row and wraps instead of running off its edge. -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding Source={x:Static vm:SettingsViewModel.DayGoals}}" SelectedItem="{Binding DayGoal}"
+                                  Width="90" MinHeight="34" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Note}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Text="действий: поиск, перевод или ответ в учёбе; серию держит и одно" />
+                    </Grid>
+                </HeaderedContentControl>
+
+                <Border Style="{StaticResource GroupRule}" />
+
+                <HeaderedContentControl Header="Папка данных" Tag="словарь, кадры, справочники" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <ContentControl x:Name="DataFolder" Style="{StaticResource PathBox}" MaxWidth="460" />
+                        <Button Content="Открыть" Margin="10,0,0,0" Click="OnOpenData" />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Header="Журнал" Tag="для разбора ошибок" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Content="Сохранять кадры распознавания" IsChecked="{Binding DebugOcrDumps}" VerticalAlignment="Center" />
+                        <Button Content="Открыть журнал" Margin="20,0,0,0" Click="OnOpenLog" />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <Border Style="{StaticResource GroupRule}" />
+
+                <HeaderedContentControl Header="Сеть" Style="{StaticResource SettingRow}">
+                    <TextBlock Style="{StaticResource Note}" FontSize="13.5"
+                               Text="В интернет Glossa ходит только для загрузок по кнопке, проверки обновлений и работы с твоим API." />
+                </HeaderedContentControl>
+
+                <!-- 2026-12-31: a newer version is downloaded and installed by «Обновить», never by itself. -->
+                <HeaderedContentControl x:Name="UpdateSwitchRow" Header="Проверять обновления" Tag="раз в сутки" Style="{StaticResource SettingRow}">
+                    <StackPanel>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CheckForUpdates}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Note}" FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Text="GitHub увидит IP-адрес и версию Glossa; без твоего согласия ничего не скачивается." />
+                    </StackPanel>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl x:Name="UpdateCheckRow" Header="Новая версия" Style="{StaticResource SettingRow}">
+                    <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <ContentControl x:Name="DataFolder" Style="{StaticResource PathBox}" MaxWidth="460" />
-                            <Button Content="Открыть" Margin="10,0,0,0" Click="OnOpenData" />
+                            <Button x:Name="CheckNow" Content="Проверить сейчас" Click="OnCheckNow" />
+                            <Button x:Name="InstallUpdate" Content="Обновить" Margin="10,0,0,0" Click="OnInstallUpdate" Visibility="Collapsed" />
                         </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Сеть" Style="{StaticResource SettingRow}">
-                        <TextBlock Style="{StaticResource Note}" FontSize="13.5"
-                                   Text="Словари скачиваются через системный прокси, при ошибке - напрямую. Кроме загрузок по кнопке, проверки обновлений на GitHub и своего API, если оно подключено, Glossa в интернет не ходит." />
-                    </HeaderedContentControl>
-
-                    <!-- 2026-12-31: a newer version is downloaded and installed by «Обновить», never by itself. -->
-                    <HeaderedContentControl x:Name="UpdateSwitchRow" Header="Проверять обновления" Tag="раз в сутки" Style="{StaticResource SettingRow}">
-                        <StackPanel>
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding CheckForUpdates}" HorizontalAlignment="Left" />
-                            <TextBlock Style="{StaticResource Note}" FontSize="13.5" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="Раз в сутки Glossa спрашивает у GitHub номер последней версии. GitHub при этом видит IP-адрес и версию Glossa, больше ничего не отправляется. Если выключить, новую версию найдёт и предложит кнопка ниже. Без твоего согласия ничего не скачивается." />
-                        </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl x:Name="UpdateCheckRow" Header="Новая версия" Style="{StaticResource SettingRow}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="CheckNow" Content="Проверить сейчас" Click="OnCheckNow" />
-                                <Button x:Name="InstallUpdate" Content="Обновить" Margin="10,0,0,0" Click="OnInstallUpdate" Visibility="Collapsed" />
-                            </StackPanel>
-                            <TextBlock x:Name="UpdateStatus" Style="{StaticResource Note}" FontSize="13.5" Margin="0,10,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Журнал" Tag="для разбора ошибок" Style="{StaticResource SettingRow}">
-                        <StackPanel Orientation="Horizontal">
-                            <CheckBox Content="Сохранять кадры распознавания" IsChecked="{Binding DebugOcrDumps}" VerticalAlignment="Center" />
-                            <Button Content="Открыть журнал" Margin="20,0,0,0" Click="OnOpenLog" />
-                        </StackPanel>
-                    </HeaderedContentControl>
-                </StackPanel>
-            </Border>
+                        <TextBlock x:Name="UpdateStatus" Style="{StaticResource Note}" FontSize="13.5" Margin="0,10,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </HeaderedContentControl>
+            </StackPanel>
 
             <Border Grid.Column="2" Style="{StaticResource SidePanel}">
                 <StackPanel>
-                    <TextBlock Text="НА ДИСКЕ" Style="{StaticResource SectionCaption}" />
+                    <TextBlock Text="На диске" Style="{StaticResource SectionCaption}" />
                     <TextBlock x:Name="DiskTotal" Text="считаю..." FontSize="28" FontWeight="Bold" Margin="0,10,0,12" />
                     <Grid x:Name="DiskBar" Height="14" ClipToBounds="True" />
                     <ItemsControl x:Name="DiskLegend" Margin="0,10,0,0">
@@ -126,7 +130,7 @@
                     </ItemsControl>
                     <TextBlock x:Name="DiskNote" Style="{StaticResource Note}" Margin="0,8,0,0" />
                     <Border Height="1" Background="{DynamicResource Rule}" Margin="0,18" />
-                    <TextBlock Text="О ПРОГРАММЕ" Style="{StaticResource SectionCaption}" />
+                    <TextBlock Text="О программе" Style="{StaticResource SectionCaption}" />
                     <TextBlock x:Name="Version" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,4" />
                     <TextBlock x:Name="Build" Style="{StaticResource Note}" />
                     <TextBlock Text="для личного использования" Style="{StaticResource Note}" Margin="0,4,0,0" />

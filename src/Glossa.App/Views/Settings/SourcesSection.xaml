@@ -17,7 +17,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="9" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" Padding="14,6"
+                        <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" Padding="14,6"
                                 Margin="0,0,0,2" MinHeight="54">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
@@ -70,7 +70,7 @@
             <StackPanel>
                 <TextBlock Text="Справочники" Style="{StaticResource PageTitle}" />
                 <TextBlock Style="{StaticResource SectionDescription}"
-                           Text="Скачанные словари. Их статьи видны в карточке и у слова в твоём словаре, но сами в словарь не попадают." />
+                           Text='Статьи скачанных словарей видны в карточке и у слова в "Словаре".' />
             </StackPanel>
         </DockPanel>
 
@@ -84,7 +84,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                     <TextBlock DockPanel.Dock="Right" Text="{Binding InstalledSummary}" Style="{StaticResource Note}" />
-                    <TextBlock Text="ПОРЯДОК В КАРТОЧКЕ" Style="{StaticResource SectionCaption}" VerticalAlignment="Center" />
+                    <TextBlock Text="Порядок в карточке" Style="{StaticResource SectionCaption}" VerticalAlignment="Center" />
                 </DockPanel>
                 <ListBox ItemsSource="{Binding Packs}" SelectedItem="{Binding SelectedPack}" ItemContainerStyle="{StaticResource PickRow}">
                     <ListBox.Template>
@@ -97,8 +97,8 @@
                             <DockPanel>
                                 <TextBlock Text="{Binding Number}" Width="26" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,19 V5 M6,11 L12,5 L18,11" ToolTip="Выше в карточке" Click="OnUp" />
-                                    <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,5 V19 M6,13 L12,19 L18,13" ToolTip="Ниже в карточке" Click="OnDown"
+                                    <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,20 V5 M7,10 L12,5 L17,10" ToolTip="Выше в карточке" Click="OnUp" />
+                                    <Button Style="{StaticResource IconButton}" BorderBrush="Transparent" Tag="M12,4 V19 M7,14 L12,19 L17,14" ToolTip="Ниже в карточке" Click="OnDown"
                                             Margin="2,0,14,0" />
                                     <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Enabled}" ToolTip="Показывать в карточке" />
                                 </StackPanel>
@@ -112,18 +112,17 @@
                 </ListBox>
                 <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Visibility="{Binding HasPacks, Converter={StaticResource FalseToVis}}"
                            Text='Словарей пока нет - они во вкладке "Каталог".' />
-                <Border Style="{StaticResource SettingRows}" Margin="0,22,0,0">
-                    <StackPanel>
-                        <HeaderedContentControl Header="Статей на словарь в карточке" Tag='в пресете "Больше"; в "Стандарте" словари свёрнуты'
-                                                Style="{StaticResource SettingRow}">
-                            <ComboBox Width="110" HorizontalAlignment="Left" SelectedItem="{Binding EntriesPerDictionary}" x:Name="EntryCounts" />
-                        </HeaderedContentControl>
-                        <HeaderedContentControl Header="Подсказывать ИИ значения из справочников" Style="{StaticResource SettingRow}"
-                                                Tag="смысл решает реплика; словарь помогает выбрать значение">
-                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HintAi}" />
-                        </HeaderedContentControl>
-                    </StackPanel>
-                </Border>
+                <StackPanel Margin="0,8,0,0">
+                    <Border Style="{StaticResource GroupRule}" />
+                    <HeaderedContentControl Header="Статей на словарь в карточке" Tag='в пресете "Больше"; в "Стандарте" словари свёрнуты'
+                                            Style="{StaticResource SettingRow}">
+                        <ComboBox Width="110" HorizontalAlignment="Left" SelectedItem="{Binding EntriesPerDictionary}" x:Name="EntryCounts" />
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Header="Подсказывать ИИ значения из справочников" Style="{StaticResource SettingRow}"
+                                            Tag="смысл решает реплика; словарь помогает выбрать значение">
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HintAi}" />
+                    </HeaderedContentControl>
+                </StackPanel>
                 <TextBlock Text="{Binding Status}" Style="{StaticResource Note}" Margin="0,12,0,0" />
             </StackPanel>
 
@@ -134,17 +133,17 @@
                     <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="20" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap"
                                Margin="0,6,0,18" />
                     <UniformGrid Columns="3">
-                        <HeaderedContentControl Header="СТАТЕЙ" Style="{StaticResource Stat}" Content="{Binding Entries}" />
-                        <HeaderedContentControl Header="РАЗМЕР" Style="{StaticResource Stat}" Content="{Binding Size}" />
-                        <HeaderedContentControl Header="ЯЗЫКИ" Style="{StaticResource Stat}" Content="{Binding Pair}" />
-                        <HeaderedContentControl Header="ИСТОЧНИК" Style="{StaticResource Stat}" Content="{Binding Origin}" />
-                        <HeaderedContentControl Header="СОБРАН" Style="{StaticResource Stat}" Content="{Binding Built}" />
-                        <HeaderedContentControl Header="ЛИЦЕНЗИЯ" Style="{StaticResource Stat}">
+                        <HeaderedContentControl Header="Статей" Style="{StaticResource Stat}" Content="{Binding Entries}" />
+                        <HeaderedContentControl Header="Размер" Style="{StaticResource Stat}" Content="{Binding Size}" />
+                        <HeaderedContentControl Header="Языки" Style="{StaticResource Stat}" Content="{Binding Pair}" />
+                        <HeaderedContentControl Header="Источник" Style="{StaticResource Stat}" Content="{Binding Origin}" />
+                        <HeaderedContentControl Header="Собран" Style="{StaticResource Stat}" Content="{Binding Built}" />
+                        <HeaderedContentControl Header="Лицензия" Style="{StaticResource Stat}">
                             <TextBlock Text="{Binding License, TargetNullValue=-}" TextWrapping="Wrap" FontSize="13" />
                         </HeaderedContentControl>
                     </UniformGrid>
                     <Border Height="1" Background="{DynamicResource Rule}" Margin="0,4,0,16" />
-                    <TextBlock Text="ПРОВЕРИТЬ СЛОВО" Style="{StaticResource SectionCaption}" Margin="0,0,0,8" />
+                    <TextBlock Text="Проверить слово" Style="{StaticResource SectionCaption}" Margin="0,0,0,8" />
                     <TextBox x:Name="CheckBox" theme:Hint.Text="слово, как в словаре" TextChanged="OnCheck" />
                     <ItemsControl x:Name="CheckResults" ItemTemplate="{StaticResource EntryTemplate}" Margin="0,12,0,0" />
                     <TextBlock x:Name="CheckEmpty" Style="{StaticResource Note}" Visibility="Collapsed" Text="В этом словаре такого слова нет." />
@@ -234,9 +233,9 @@
                     <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="20" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap"
                                Margin="0,6,0,18" />
                     <UniformGrid Columns="3">
-                        <HeaderedContentControl Header="ЗАГРУЗКА" Style="{StaticResource Stat}" Content="{Binding Download}" />
-                        <HeaderedContentControl Header="ЯЗЫКИ" Style="{StaticResource Stat}" Content="{Binding Pair}" />
-                        <HeaderedContentControl Header="СОСТОЯНИЕ" Style="{StaticResource Stat}">
+                        <HeaderedContentControl Header="Загрузка" Style="{StaticResource Stat}" Content="{Binding Download}" />
+                        <HeaderedContentControl Header="Языки" Style="{StaticResource Stat}" Content="{Binding Pair}" />
+                        <HeaderedContentControl Header="Состояние" Style="{StaticResource Stat}">
                             <TextBlock FontSize="15">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -251,14 +250,14 @@
                             </TextBlock>
                         </HeaderedContentControl>
                     </UniformGrid>
-                    <HeaderedContentControl Header="ЛИЦЕНЗИЯ" Style="{StaticResource Stat}">
+                    <HeaderedContentControl Header="Лицензия" Style="{StaticResource Stat}">
                         <TextBlock Text="{Binding Item.License}" TextWrapping="Wrap" FontSize="13.5" />
                     </HeaderedContentControl>
                     <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,2,0,0">
                         <Button Content="{Binding ActionText}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="OnInstall" />
                     </Border>
                     <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0"
-                               Text="Загрузка идёт через системный прокси, при ошибке - напрямую. Словарь собирается в D:\GlossaData\dict\packs, скачанный исходник потом удаляется." />
+                               Text="Загрузка идёт через системный прокси, при ошибке - напрямую." />
                 </StackPanel>
             </Border>
         </Grid>
@@ -277,8 +276,8 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Viewbox Width="30" Height="30" HorizontalAlignment="Center">
                             <Canvas Width="24" Height="24">
-                                <Path Data="M12,15 V4 M7,9 L12,4 L17,9 M4,15 V20 H20 V15" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                <Path Data="M12,14 V3 M8,7 L12,3 L16,7 M4,13 V20 H20 V13" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
+                                      StrokeStartLineCap="Square" StrokeEndLineCap="Square" StrokeLineJoin="Miter" />
                             </Canvas>
                         </Viewbox>
                         <TextBlock Text="Перетащи файл словаря сюда" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,10" />
@@ -291,14 +290,14 @@
                     </StackPanel>
                 </Grid>
 
-                <Border Margin="0,22,0,0" Padding="22,18" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Rule}"
-                        BorderThickness="1" DataContext="{Binding Draft}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
+                <Border Margin="0,22,0,0" Padding="22,18" CornerRadius="12" Background="{DynamicResource Surface}"
+                        DataContext="{Binding Draft}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
                     <StackPanel>
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Убрать" Style="{StaticResource GhostButton}" MinHeight="32" Height="32" Click="OnDiscard" />
                             <Viewbox Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
                                 <Canvas Width="24" Height="24">
-                                    <Path Data="M6,3 H14 L18,7 V21 H6 Z M14,3 V7 H18" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeLineJoin="Round" />
+                                    <Path Data="M5,3 H19 V21 H5 Z M9,8 H15 M9,12 H15" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeLineJoin="Miter" />
                                 </Canvas>
                             </Viewbox>
                             <TextBlock Text="{Binding FileName}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -341,16 +340,14 @@
                     <TextBlock Text="{Binding ImportStatus}" Style="{StaticResource Note}" FontSize="13.5" VerticalAlignment="Center" />
                 </DockPanel>
 
-                <TextBlock Text="ИМПОРТИРОВАНО РАНЕЕ" Style="{StaticResource SectionCaption}" Margin="0,20,0,8" />
+                <TextBlock Text="Импортировано ранее" Style="{StaticResource SectionCaption}" Margin="0,20,0,8" />
                 <ItemsControl ItemsSource="{Binding Imported}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource RuleSoft}" BorderThickness="0,1,0,0" Padding="0,10">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Summary}" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </Border>
+                            <StackPanel Margin="0,8">
+                                <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Summary}" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -360,10 +357,10 @@
 
             <Border Grid.Column="2" Style="{StaticResource SidePanel}">
                 <StackPanel>
-                    <TextBlock Text="ПОДХОДЯЩИЕ ФОРМАТЫ" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
+                    <TextBlock Text="Подходящие форматы" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
                     <StackPanel x:Name="Formats" />
                     <TextBlock Style="{StaticResource Note}" Margin="0,14,0,0"
-                               Text="Файл не уходит в интернет. Язык статей Glossa угадывает по заголовку; если ошиблась - поправь перед сборкой." />
+                               Text="Файл не уходит в интернет." />
                 </StackPanel>
             </Border>
         </Grid>

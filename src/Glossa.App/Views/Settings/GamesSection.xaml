@@ -12,7 +12,7 @@
 
         <TextBlock x:Name="Empty" Style="{StaticResource Note}" FontSize="14.5" Visibility="Collapsed" TextWrapping="Wrap" MaxWidth="620"
                    HorizontalAlignment="Left"
-                   Text="Профилей пока нет. Наведи курсор на слово в игре и нажми сочетание поиска - профиль игры появится здесь сам." />
+                   Text="Профилей пока нет. Найди в игре первое слово, и она появится здесь." />
 
         <Grid x:Name="Body">
             <Grid.ColumnDefinitions>
@@ -27,8 +27,8 @@
                         <TextBox x:Name="Search" Padding="36,8,11,8" theme:Hint.Text="Игра или программа" TextChanged="OnSearch" />
                         <Viewbox Width="16" Height="16" HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False">
                             <Canvas Width="24" Height="24">
-                                <Path Data="M11,4 A7,7 0 1 1 11,18 A7,7 0 1 1 11,4 Z M20,20 L16,16" Stroke="{DynamicResource Muted}" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                <Path Data="M10,3 A7,7 0 1 1 10,17 A7,7 0 1 1 10,3 Z M15,15 L21,21" Stroke="{DynamicResource Muted}" StrokeThickness="2"
+                                      StrokeStartLineCap="Square" StrokeEndLineCap="Square" />
                             </Canvas>
                         </Viewbox>
                     </Grid>
@@ -55,79 +55,79 @@
                     </StackPanel>
                 </DockPanel>
 
-                <Border Style="{StaticResource SettingRows}">
-                    <StackPanel>
-                        <HeaderedContentControl Header="Название" Tag="в словаре и коллекциях" Style="{StaticResource SettingRow}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="NameBox" Width="360" LostKeyboardFocus="OnNameCommit" KeyDown="OnNameKey" />
-                                <TextBlock x:Name="FirstTitle" Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </HeaderedContentControl>
+                <StackPanel>
+                    <HeaderedContentControl Header="Название" Tag="в словаре и коллекциях" Style="{StaticResource SettingRow}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox x:Name="NameBox" Width="360" LostKeyboardFocus="OnNameCommit" KeyDown="OnNameKey" />
+                            <TextBlock x:Name="FirstTitle" Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </HeaderedContentControl>
 
-                        <HeaderedContentControl Header="Программы" Tag="по ним Glossa узнаёт игру" Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <StackPanel x:Name="Programs" />
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                    <Button Content="Ещё программа" Click="OnAddProgram" />
-                                    <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                               Text="если у игры отдельный лаунчер или несколько exe" />
-                                </StackPanel>
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Язык текста" Style="{StaticResource SettingRow}">
-                            <ListBox x:Name="LanguageChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice">
-                                <ListBoxItem Content="Как в общих" Tag="default" />
-                                <ListBoxItem Content="Английский" Tag="en" />
-                                <ListBoxItem Content="Японский" Tag="ja" />
-                                <ListBoxItem Content="Китайский" Tag="zh" />
-                            </ListBox>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Во время поиска" Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <ListBox x:Name="DuringChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice"
-                                         HorizontalAlignment="Left">
-                                    <ListBoxItem Content="Как в общих" Tag="default" />
-                                    <ListBoxItem Content="Не трогать" Tag="none" />
-                                    <ListBoxItem Content="Остановить кадр" Tag="frame" />
-                                    <ListBoxItem x:Name="PauseItem" Content="Пауза игры" Tag="pause" />
-                                </ListBox>
-                                <TextBlock x:Name="DuringNote" Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="ИИ в этой игре" Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <ListBox x:Name="AiChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice"
-                                         HorizontalAlignment="Left">
-                                    <ListBoxItem Content="Как в общих" Tag="default" />
-                                    <ListBoxItem Content="Минимум видеопамяти" Tag="lowvram" />
-                                    <ListBoxItem Content="Только справочники" Tag="off" />
-                                </ListBox>
-                                <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap"
-                                           Text='для тяжёлых игр: в "Минимуме" модель уходит в оперативную память, карточка 7-9 с; "Только справочники" не трогают видеокарту вовсе' />
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Окно игры" Style="{StaticResource SettingRowTop}">
-                            <StackPanel>
-                                <ContentControl x:Name="WindowStatus" />
-                                <CheckBox x:Name="BorderlessSwitch" Style="{StaticResource Switch}" Margin="0,12,0,0"
-                                          Content="Растягивать окно без рамки на весь экран" Click="OnBorderless" />
-                                <TextBlock x:Name="WindowNote" Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Античит" Style="{StaticResource SettingRow}">
-                            <StackPanel Orientation="Horizontal">
-                                <ContentControl x:Name="AntiCheatStatus" />
+                    <HeaderedContentControl Header="Программы" Tag="по ним Glossa узнаёт игру" Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <StackPanel x:Name="Programs" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="Ещё программа" Click="OnAddProgram" />
                                 <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           Text="Glossa только снимает экран и в игру не вмешивается" />
+                                           Text="если у игры отдельный лаунчер или несколько exe" />
                             </StackPanel>
-                        </HeaderedContentControl>
-                    </StackPanel>
-                </Border>
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Header="Язык текста" Style="{StaticResource SettingRow}">
+                        <ListBox x:Name="LanguageChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice">
+                            <ListBoxItem Content="Как в общих" Tag="default" />
+                            <ListBoxItem Content="Английский" Tag="en" />
+                            <ListBoxItem Content="Японский" Tag="ja" />
+                            <ListBoxItem Content="Китайский" Tag="zh" />
+                        </ListBox>
+                    </HeaderedContentControl>
+
+                    <Border Style="{StaticResource GroupRule}" />
+
+                    <HeaderedContentControl Header="Во время поиска" Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <ListBox x:Name="DuringChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice"
+                                     HorizontalAlignment="Left">
+                                <ListBoxItem Content="Как в общих" Tag="default" />
+                                <ListBoxItem Content="Не трогать" Tag="none" />
+                                <ListBoxItem Content="Остановить кадр" Tag="frame" />
+                                <ListBoxItem x:Name="PauseItem" Content="Пауза игры" Tag="pause" />
+                            </ListBox>
+                            <TextBlock x:Name="DuringNote" Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Header="ИИ в этой игре" Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <ListBox x:Name="AiChoice" Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectionChanged="OnChoice"
+                                     HorizontalAlignment="Left">
+                                <ListBoxItem Content="Как в общих" Tag="default" />
+                                <ListBoxItem Content="Минимум видеопамяти" Tag="lowvram" />
+                                <ListBoxItem Content="Только справочники" Tag="off" />
+                            </ListBox>
+                            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Text='"Минимум" - модель в ОЗУ, карточка 7-9 с; "Только справочники" не трогают видеокарту' />
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Header="Окно игры" Style="{StaticResource SettingRowTop}">
+                        <StackPanel>
+                            <ContentControl x:Name="WindowStatus" />
+                            <CheckBox x:Name="BorderlessSwitch" Style="{StaticResource Switch}" Margin="0,12,0,0"
+                                      Content="Убирать рамку окна и растягивать его на весь экран" Click="OnBorderless" />
+                            <TextBlock x:Name="WindowNote" Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Header="Античит" Style="{StaticResource SettingRow}">
+                        <StackPanel Orientation="Horizontal">
+                            <ContentControl x:Name="AntiCheatStatus" />
+                            <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                       Text="Glossa только снимает экран и в игру не вмешивается" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                     <Button Content="Удалить профиль" Style="{StaticResource GhostButton}" Click="OnRemove" />

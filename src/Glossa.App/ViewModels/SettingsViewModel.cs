@@ -141,19 +141,31 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     /// <summary>none, frame or pause: what a lookup does to the game (a game's profile may choose otherwise).</summary>
-    public string DuringLookup { get => S.DuringLookup; set => Set(() => S.DuringLookup = value); }
+    public string DuringLookup { get => S.DuringLookup; set => Set(() => S.DuringLookup = value, also: nameof(DuringLookupNote)); }
+
+    public string DuringLookupNote => S.DuringLookup switch
+    {
+        "frame" => "Карточка на снимке экрана, игра идёт дальше; на снимке можно щёлкнуть другое слово.",
+        "pause" => "Игра замирает, пока открыта карточка (с античитом - стоп-кадр); разбудить её вручную - Ctrl+Alt+R.",
+        _ => "Игра идёт дальше, карточка открывается поверх неё.",
+    };
 
     /// <summary>dictionary or translate: what the lookup keys do.</summary>
     public string Purpose
     {
         get => S.Purpose;
-        set => Set(() => S.Purpose = value, also: nameof(IsTranslatePurpose));
+        set
+        {
+            Set(() => S.Purpose = value, also: nameof(IsTranslatePurpose));
+            OnPropertyChanged(nameof(PurposeNote));
+        }
     }
 
     public bool IsTranslatePurpose => S.Purpose == "translate";
 
-    public string PurposeNote => $"Словарь и учёба: {S.Hotkey} открывает карточку слова, слово попадает в словарь. Только перевод: " +
-                                 "Glossa переводит реплики целиком, они попадают в цитаты - для тех, кому нужен просто перевод.";
+    public string PurposeNote => IsTranslatePurpose
+        ? $"{S.Hotkey} переводит реплики целиком, они попадают в цитаты."
+        : $"{S.Hotkey} открывает карточку слова, слово попадает в словарь.";
 
     /// <summary>zone, screen or live: how «Только перевод» translates.</summary>
     public string TranslateMode
@@ -164,15 +176,9 @@ public sealed class SettingsViewModel : ObservableObject
 
     public string TranslateModeNote => S.TranslateMode switch
     {
-        "screen" => $"Весь экран: {S.Hotkey} останавливает кадр, и поверх каждого абзаца ложится его перевод; щелчок по переводу " +
-                    "показывает оригинал, Esc - назад в игру. Геймпад в этом режиме всегда переводит весь экран. Переводы идут по " +
-                    "одному, ~1 с на абзац.",
-        "live" => $"Живой перевод: {S.Hotkey} включает его в игре, повторное нажатие выключает. Glossa следит за экраном и " +
-                  "переводит каждую новую реплику субтитром над ней, пока игра впереди. Не включается в играх с античитом и не " +
-                  "виден в эксклюзивном полноэкранном режиме. Нагрузка: ~0,4 с распознавания при смене текста и ~1 с перевода на реплику.",
-        _ => $"Выделение: нажми {S.Hotkey} - кадр остановится; обведи мышью текст, и рядом появится перевод всего, что внутри, ~1,5 с " +
-             "(трудные слова модель перечитывает, до 3,6 с на каждое). Щелчок без рамки - абзац под курсором, Esc - назад в игру. " +
-             "Геймпад в этом режиме переводит весь экран.",
+        "screen" => $"{S.Hotkey} останавливает кадр и кладёт перевод поверх каждого абзаца; щелчок показывает оригинал.",
+        "live" => $"{S.Hotkey} включает и выключает перевод новых реплик субтитром; в играх с античитом не работает.",
+        _ => $"{S.Hotkey} останавливает кадр: обведи текст мышью или щёлкни по абзацу. С геймпада - весь экран.",
     };
 
     /// <summary>Frames on the still frame around words already in the dictionary.</summary>
@@ -191,9 +197,13 @@ public sealed class SettingsViewModel : ObservableObject
         set => Set(() => S.LocalAi.Mode = value, also: nameof(AiModeNote));
     }
 
-    public string AiModeNote => string.Format(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"),
-        "Авто: модель занимает свободную видеопамять, оставляя {0:0.#} ГБ системе и игре. Минимум: около 3 ГБ, карточка в 3 раза медленнее. " +
-        "Выключен: только справочники.", S.LocalAi.VramReserveMb / 1024.0);
+    public string AiModeNote => S.LocalAi.Mode switch
+    {
+        "lowvram" => "Около 3 ГБ видеопамяти, карточка в 3 раза медленнее.",
+        "off" => "Карточка только из справочников.",
+        _ => string.Format(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"),
+            "Модель занимает свободную видеопамять и оставляет {0:0.#} ГБ системе и игре.", S.LocalAi.VramReserveMb / 1024.0),
+    };
 
     /// <summary>Minutes without lookups before the model leaves video memory; 0 keeps it loaded.</summary>
     public int IdleUnloadMinutes { get => S.LocalAi.IdleUnloadMinutes; set => Set(() => S.LocalAi.IdleUnloadMinutes = value); }
@@ -204,10 +214,9 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>What the place chosen for the eyes costs (measured 2026-09-30 for an i5-11400 with an RTX 3060 12 GB).</summary>
     public string EyesNote => S.Eyes.Device switch
     {
-        "gpu" => "Видеокарта: чтение около 1 с, но глаза занимают около 4,2 ГБ видеопамяти. На карте 12 ГБ с моделью 12B это " +
-                 "замедлит каждую карточку на 20-60% и может подвешивать игру.",
-        "off" => "Выключены: трудный текст читает сама модель, неон - почти никогда.",
-        _ => "Процессор: видеопамять остаётся модели и игре, чтение около 10 с на среднем ПК, около 4 ГБ ОЗУ, пока глаза загружены.",
+        "gpu" => "Чтение около 1 с, но занято 4,2 ГБ видеопамяти: на карте 12 ГБ карточки медленнее на 20-60%.",
+        "off" => "Трудный текст читает сама модель, неон - почти никогда.",
+        _ => "Чтение около 10 с и 4 ГБ ОЗУ, зато видеопамять остаётся модели и игре.",
     };
 
     /// <summary>Minutes without a reading before the eyes leave memory; 0 keeps them.</summary>
@@ -305,7 +314,14 @@ public sealed class SettingsViewModel : ObservableObject
 
     public bool CacheCards { get => S.Performance.CacheCards; set => Set(() => S.Performance.CacheCards = value); }
 
-    public string VisionReading { get => S.Performance.VisionReading; set => Set(() => S.Performance.VisionReading = value); }
+    public string VisionReading { get => S.Performance.VisionReading; set => Set(() => S.Performance.VisionReading = value, also: nameof(VisionReadingNote)); }
+
+    public string VisionReadingNote => S.Performance.VisionReading switch
+    {
+        "gpu" => "Слово, которого нет в словарях, модель читает ещё раз: +0,9 с, зато каждая карточка дольше на 1,3 с.",
+        "off" => "Слово остаётся таким, каким его прочитало распознавание.",
+        _ => "Слово, которого нет в словарях, модель читает с экрана ещё раз: +3,6 с только к нему.",
+    };
 
     // ---- Языки ----
 
@@ -428,7 +444,7 @@ public sealed class SettingsViewModel : ObservableObject
     public string StudyDirectionNote => S.Study.Direction switch
     {
         "reverse" => "на лице перевод и контекст сцены, вспомнить нужно слово",
-        "both" => $"у слова две карточки со своим расписанием, в одну сессию попадает одна; {S.Study.NewPerDay} новых карточек в день - это около {Math.Max(1, S.Study.NewPerDay / 2)} слов",
+        "both" => $"две карточки на слово, в сессию попадает одна; {S.Study.NewPerDay} новых в день - около {Math.Max(1, S.Study.NewPerDay / 2)} слов",
         _ => "на лице слово, кадр и реплика, вспомнить нужно перевод",
     };
 
@@ -527,6 +543,7 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(TranslateModeNote));
         OnPropertyChanged(nameof(IsTranslatePurpose));
         OnPropertyChanged(nameof(Purpose));
+        OnPropertyChanged(nameof(PurposeNote));
         OnPropertyChanged(nameof(ScreenLanguage));
     }
 

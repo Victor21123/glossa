@@ -54,9 +54,9 @@ public sealed class QuoteEntry(Quote quote, string? game) : ObservableObject
     private static string Day(DateTime at)
     {
         var d = at.Date;
-        if (d == DateTime.Today) return "СЕГОДНЯ";
-        if (d == DateTime.Today.AddDays(-1)) return "ВЧЕРА";
-        return d.ToString(d.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Ru).ToUpper(Ru);
+        if (d == DateTime.Today) return "Сегодня";
+        if (d == DateTime.Today.AddDays(-1)) return "Вчера";
+        return d.ToString(d.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Ru);
     }
 
     public string SourceName => Quote.Source switch
@@ -272,16 +272,16 @@ public sealed class QuotesViewModel : ObservableObject
             new("today", "Сегодня", Items.Count(q => q.SeenLocal.Date == today), q => q.SeenLocal.Date == today),
             new("shots", "С кадром", Items.Count(q => q.HasShot), q => q.HasShot),
         };
-        Sidebar.Add(new QuoteScopeGroup("ЦИТАТЫ", main));
+        Sidebar.Add(new QuoteScopeGroup("Цитаты", main));
         var languages = Items.GroupBy(q => q.Quote.Language).OrderByDescending(g => g.Count())
             .Select(g => new QuoteScope("lang:" + g.Key, char.ToUpper(Languages.RussianName(g.Key)[0]) + Languages.RussianName(g.Key)[1..], g.Count(),
                 q => q.Quote.Language == g.Key, g.Key.ToUpperInvariant()))
             .ToList();
-        if (languages.Count > 1) Sidebar.Add(new QuoteScopeGroup("ЯЗЫКИ", languages));
+        if (languages.Count > 1) Sidebar.Add(new QuoteScopeGroup("Языки", languages));
         var games = Items.Where(q => q.Game is not null).GroupBy(q => q.Game!).OrderByDescending(g => g.Count())
             .Select(g => new QuoteScope("game:" + g.Key, g.Key, g.Count(), q => q.Game == g.Key))
             .ToList();
-        if (games.Count > 0) Sidebar.Add(new QuoteScopeGroup("ИГРЫ", games));
+        if (games.Count > 0) Sidebar.Add(new QuoteScopeGroup("Игры", games));
         _scope = Sidebar.SelectMany(g => g.Items).FirstOrDefault(s => s.Key == _scopeKey) ?? main[0];
         _scopeKey = _scope.Key;
         _scope.IsSelected = true;

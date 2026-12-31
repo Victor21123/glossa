@@ -26,7 +26,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource Rule}" Background="Transparent" Padding="20,15">
+                        <Border x:Name="Bd" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource Rule}" Background="Transparent" Padding="20,15">
                             <DockPanel>
                                 <Grid Width="18" Height="18" VerticalAlignment="Top" Margin="0,4,14,0">
                                     <Ellipse x:Name="Ring" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" />
@@ -94,7 +94,7 @@
         </Style>
 
         <Style x:Key="ServiceBox" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="18,14" />
             <Setter Property="Margin" Value="0,0,0,2" />
         </Style>
@@ -151,7 +151,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="6" Padding="13,9" Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="4" Padding="13,9" Background="Transparent">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="230" />
@@ -243,7 +243,7 @@
                                             Text="{Binding ModelId, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
                                     </TextBlock>
                                 </Button>
-                                <Border CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}" Padding="8"
+                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}" Padding="8"
                                         Visibility="{Binding PicksModel, Converter={StaticResource BoolToVis}}">
                                     <StackPanel>
                                         <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" theme:Hint.Text="Название модели" Margin="0,0,0,6"
@@ -271,7 +271,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Rule}" Background="Transparent" Padding="0,12" MinHeight="66">
+                        <Border x:Name="Bd" CornerRadius="8" Background="Transparent" Margin="-12,0" Padding="12,10" MinHeight="62">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="32" />
@@ -308,6 +308,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Band}" />
                                 <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Ink}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
@@ -326,13 +327,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
-                        <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0">
+                        <Border>
                             <StackPanel>
                                 <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" Cursor="Hand"
                                               Foreground="{DynamicResource Ink}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Grid Background="Transparent" MinHeight="50">
+                                            <Grid Background="Transparent" MinHeight="44">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="230" />
                                                     <ColumnDefinition Width="*" />
@@ -414,7 +415,7 @@
                             <ItemsControl x:Name="EndpointList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Rule}" Background="{DynamicResource Page}"
+                                        <Border CornerRadius="8" Background="{DynamicResource Page}"
                                                 Padding="18,16" Margin="0,0,0,12">
                                             <StackPanel>
                                                 <Grid>
@@ -510,110 +511,108 @@
             </StackPanel>
 
             <TextBlock Text="Тонкая настройка" Style="{StaticResource Heading}" Margin="0,32,0,12" />
-            <Border Style="{StaticResource SettingRows}">
-                <StackPanel>
-                    <Expander x:Name="LineRow" Header="Перевод реплики" Style="{StaticResource FineRow}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="Реплику может переводить другая модель, чем пишет карточку слова." />
-                            <ComboBox Width="320" HorizontalAlignment="Left" ItemsSource="{Binding LineEngines}" SelectedValuePath="Key" SelectedValue="{Binding TranslatorEngine}" />
-                        </StackPanel>
-                    </Expander>
-                    <Expander x:Name="MemoryRow" Header="Видеопамять" Style="{StaticResource FineRow}">
-                        <StackPanel>
-                    <HeaderedContentControl Header="Режим" Tag="сколько видеопамяти отдать ИИ" Style="{StaticResource SettingRowTop}">
-                        <StackPanel>
-                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding AiMode}">
-                                <ListBoxItem Content="Авто" Tag="auto" />
-                                <ListBoxItem Content="Минимум видеопамяти" Tag="lowvram" />
-                                <ListBoxItem Content="Выключен" Tag="off" />
-                            </ListBox>
-                            <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="{Binding AiModeNote}" />
-                        </StackPanel>
-                    </HeaderedContentControl>
+            <StackPanel>
+                <Expander x:Name="LineRow" Header="Перевод реплики" Style="{StaticResource FineRow}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,0,0,10" Text="Реплику может переводить другая модель, чем пишет карточку слова." />
+                        <ComboBox Width="320" HorizontalAlignment="Left" ItemsSource="{Binding LineEngines}" SelectedValuePath="Key" SelectedValue="{Binding TranslatorEngine}" />
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="MemoryRow" Header="Видеопамять" Style="{StaticResource FineRow}">
+                    <StackPanel>
+                <HeaderedContentControl Header="Режим" Tag="сколько видеопамяти отдать ИИ" Style="{StaticResource SettingRowTop}">
+                    <StackPanel>
+                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding AiMode}">
+                            <ListBoxItem Content="Авто" Tag="auto" />
+                            <ListBoxItem Content="Минимум видеопамяти" Tag="lowvram" />
+                            <ListBoxItem Content="Выключен" Tag="off" />
+                        </ListBox>
+                        <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="{Binding AiModeNote}" />
+                    </StackPanel>
+                </HeaderedContentControl>
 
-                    <HeaderedContentControl Header="Оставлять свободной" Tag='видеопамять для системы и игры в режиме "Авто"'
-                                            Style="{StaticResource SettingRow}">
-                        <ComboBox Width="160" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding VramReserveMb}">
-                            <ComboBoxItem Content="0,5 ГБ"><ComboBoxItem.Tag><sys:Int32>512</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="1 ГБ"><ComboBoxItem.Tag><sys:Int32>1024</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="1,5 ГБ"><ComboBoxItem.Tag><sys:Int32>1536</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="2 ГБ"><ComboBoxItem.Tag><sys:Int32>2048</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="3 ГБ"><ComboBoxItem.Tag><sys:Int32>3072</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="4 ГБ"><ComboBoxItem.Tag><sys:Int32>4096</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                            <ComboBoxItem Content="6 ГБ"><ComboBoxItem.Tag><sys:Int32>6144</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <HeaderedContentControl Header="Оставлять свободной" Tag='видеопамять для системы и игры в режиме "Авто"'
+                                        Style="{StaticResource SettingRow}">
+                    <ComboBox Width="160" HorizontalAlignment="Left" SelectedValuePath="Tag" SelectedValue="{Binding VramReserveMb}">
+                        <ComboBoxItem Content="0,5 ГБ"><ComboBoxItem.Tag><sys:Int32>512</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="1 ГБ"><ComboBoxItem.Tag><sys:Int32>1024</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="1,5 ГБ"><ComboBoxItem.Tag><sys:Int32>1536</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="2 ГБ"><ComboBoxItem.Tag><sys:Int32>2048</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="3 ГБ"><ComboBoxItem.Tag><sys:Int32>3072</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="4 ГБ"><ComboBoxItem.Tag><sys:Int32>4096</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                        <ComboBoxItem Content="6 ГБ"><ComboBoxItem.Tag><sys:Int32>6144</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                    </ComboBox>
+                </HeaderedContentControl>
+
+                <HeaderedContentControl Header="Выгружать без дела" Style="{StaticResource SettingRow}">
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox Width="200" SelectedValuePath="Tag" SelectedValue="{Binding IdleUnloadMinutes}">
+                            <ComboBoxItem Content="через 5 минут"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                            <ComboBoxItem Content="через 10 минут"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                            <ComboBoxItem Content="через 15 минут"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                            <ComboBoxItem Content="через 30 минут"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                            <ComboBoxItem Content="через час"><ComboBoxItem.Tag><sys:Int32>60</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                            <ComboBoxItem Content="никогда"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                         </ComboBox>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Header="Выгружать без дела" Style="{StaticResource SettingRow}">
-                        <StackPanel Orientation="Horizontal">
-                            <ComboBox Width="200" SelectedValuePath="Tag" SelectedValue="{Binding IdleUnloadMinutes}">
+                        <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   Text="первый поиск после выгрузки загружает модель 5-10 с" />
+                    </StackPanel>
+                </HeaderedContentControl>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="RuntimeRow" Header="Движок" Style="{StaticResource FineRow}">
+                    <StackPanel>
+                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Runtime}" HorizontalAlignment="Left">
+                            <ListBoxItem Content="NVIDIA (CUDA)" Tag="cuda" />
+                            <ListBoxItem Content="Любая видеокарта (Vulkan)" Tag="vulkan" />
+                        </ListBox>
+                        <ContentControl x:Name="RuntimeOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
+                        <ContentControl x:Name="RuntimeWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
+                        <TextBlock x:Name="RuntimeProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="RuntimeDownload" Content="Скачать" Click="OnDownloadRuntime" Margin="0,0,8,0" />
+                            <Button x:Name="RuntimeCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelRuntime" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="EyesRow" Header="Чтение надписей с картинки" Style="{StaticResource FineRow}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                   Text="Qwen3-VL 4B читает неон и стилизованные надписи; Gemma 4 26B справляется без неё." />
+                        <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding EyesDevice}" HorizontalAlignment="Left">
+                            <ListBoxItem Content="Процессор" Tag="cpu" />
+                            <ListBoxItem Content="Видеокарта" Tag="gpu" />
+                            <ListBoxItem Content="Выкл." Tag="off" />
+                        </ListBox>
+                        <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding EyesNote}" />
+                        <ContentControl x:Name="EyesOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
+                        <ContentControl x:Name="EyesWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
+                        <TextBlock x:Name="EyesProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="EyesDownload" Content="Скачать" Click="OnDownloadEyes" Margin="0,0,8,0" />
+                            <Button x:Name="EyesCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelEyes" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <TextBlock Style="{StaticResource Note}" Text="выгружать" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox Width="200" SelectedValuePath="Tag" SelectedValue="{Binding EyesIdleUnloadMinutes}">
                                 <ComboBoxItem Content="через 5 минут"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                <ComboBoxItem Content="через 10 минут"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="через 15 минут"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="через 30 минут"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                <ComboBoxItem Content="через час"><ComboBoxItem.Tag><sys:Int32>60</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                                 <ComboBoxItem Content="никогда"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                             </ComboBox>
                             <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                       Text="первый поиск после выгрузки загружает модель 5-10 с" />
+                                       Text="первое чтение после выгрузки загружает глаза несколько секунд" />
                         </StackPanel>
-                    </HeaderedContentControl>
-                        </StackPanel>
-                    </Expander>
-                    <Expander x:Name="RuntimeRow" Header="Движок" Style="{StaticResource FineRow}">
-                        <StackPanel>
-                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding Runtime}" HorizontalAlignment="Left">
-                                <ListBoxItem Content="NVIDIA (CUDA)" Tag="cuda" />
-                                <ListBoxItem Content="Любая видеокарта (Vulkan)" Tag="vulkan" />
-                            </ListBox>
-                            <ContentControl x:Name="RuntimeOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <ContentControl x:Name="RuntimeWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <TextBlock x:Name="RuntimeProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button x:Name="RuntimeDownload" Content="Скачать" Click="OnDownloadRuntime" Margin="0,0,8,0" />
-                                <Button x:Name="RuntimeCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelRuntime" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Expander>
-                    <Expander x:Name="EyesRow" Header="Чтение надписей с картинки" Style="{StaticResource FineRow}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Text="Маленькая модель Qwen3-VL 4B для неона и стилизованных надписей. Нужна Gemma 4 12B, E4B и своей модели; Gemma 4 26B читает такой текст сама." />
-                            <ListBox Style="{StaticResource Segmented}" SelectedValuePath="Tag" SelectedValue="{Binding EyesDevice}" HorizontalAlignment="Left">
-                                <ListBoxItem Content="Процессор" Tag="cpu" />
-                                <ListBoxItem Content="Видеокарта" Tag="gpu" />
-                                <ListBoxItem Content="Выкл." Tag="off" />
-                            </ListBox>
-                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding EyesNote}" />
-                            <ContentControl x:Name="EyesOk" Style="{StaticResource OkText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <ContentControl x:Name="EyesWarn" Style="{StaticResource WarnText}" FontSize="12.5" Margin="0,10,0,0" />
-                            <TextBlock x:Name="EyesProgress" FontSize="12.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button x:Name="EyesDownload" Content="Скачать" Click="OnDownloadEyes" Margin="0,0,8,0" />
-                                <Button x:Name="EyesCancel" Content="Отмена" Style="{StaticResource GhostButton}" Click="OnCancelEyes" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <TextBlock Style="{StaticResource Note}" Text="выгружать" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <ComboBox Width="200" SelectedValuePath="Tag" SelectedValue="{Binding EyesIdleUnloadMinutes}">
-                                    <ComboBoxItem Content="через 5 минут"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                    <ComboBoxItem Content="через 15 минут"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                    <ComboBoxItem Content="через 30 минут"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                    <ComboBoxItem Content="никогда"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
-                                </ComboBox>
-                                <TextBlock Style="{StaticResource Note}" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           Text="первое чтение после выгрузки загружает глаза несколько секунд" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Expander>
-                    <Expander x:Name="FilesRow" Header="Файлы" Style="{StaticResource FineRow}">
-                        <StackPanel x:Name="Files">
-                            <TextBlock Text="Свой llama-server.exe" Style="{StaticResource FieldCaption}" />
-                            <TextBox Text="{Binding LlamaServerPath, UpdateSourceTrigger=LostFocus}" FontFamily="Consolas" FontSize="13"
-                                     theme:Hint.Text="пусто - скачанный движок" />
-                        </StackPanel>
-                    </Expander>
-                </StackPanel>
-            </Border>
+                    </StackPanel>
+                </Expander>
+                <Expander x:Name="FilesRow" Header="Файлы" Style="{StaticResource FineRow}">
+                    <StackPanel x:Name="Files">
+                        <TextBlock Text="Свой llama-server.exe" Style="{StaticResource FieldCaption}" />
+                        <TextBox Text="{Binding LlamaServerPath, UpdateSourceTrigger=LostFocus}" FontFamily="Consolas" FontSize="13"
+                                 theme:Hint.Text="пусто - скачанный движок" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
         </StackPanel>
 
         <Border x:Name="Side" Grid.Column="2" Style="{StaticResource SidePanel}">
@@ -635,13 +634,13 @@
                 <TextBlock x:Name="TestNote" Style="{StaticResource Note}" Margin="0,10,0,0" />
                 <StackPanel x:Name="VramPanel" Margin="0,28,0,0">
                     <TextBlock Text="Видеопамять" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,11" />
-                    <Border Height="22" CornerRadius="5" Background="{DynamicResource Well}">
+                    <Border Height="22" CornerRadius="4" Background="{DynamicResource Well}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="VramUsed" />
                                 <ColumnDefinition x:Name="VramFree" />
                             </Grid.ColumnDefinitions>
-                            <Border CornerRadius="5" Background="{DynamicResource Muted}" />
+                            <Border CornerRadius="4" Background="{DynamicResource Muted}" />
                         </Grid>
                     </Border>
                     <DockPanel Margin="0,8,0,0">

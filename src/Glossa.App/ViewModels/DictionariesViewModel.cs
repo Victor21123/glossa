@@ -55,7 +55,7 @@ public sealed class CatalogEntry : ObservableObject
     public CatalogItem Item { get; }
     public string Title => Item.Title;
     public string Description => Item.Description;
-    public string Group => Item.IsLevels ? "УРОВНИ" : Languages.RussianName(Item.Language).ToUpperInvariant();
+    public string Group => Item.IsLevels ? "Уровни" : Languages.RussianName(Item.Language) is { Length: > 0 } n ? char.ToUpper(n[0]) + n[1..] : Item.Language;
     public string Pair => Item.IsLevels ? "все языки" : Item.Language + " -> " + (Item.Id is "jmdict" ? "ru, en" : Item.Id is "cedict" or "wiktionary-en" or "wiktionary-ja" or "wiktionary-zh" ? "en" : "ru");
     public string Download => $"~{Item.DownloadMb} МБ";
 
